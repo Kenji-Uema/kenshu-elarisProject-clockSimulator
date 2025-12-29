@@ -4,12 +4,15 @@ import (
 	"context"
 	"log"
 	"net"
+	"os/signal"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/app"
 	"github.com/Kenji-Uema/clockEmulator/internal/config"
-	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
 	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
+	"github.com/Kenji-Uema/clockEmulator/internal/port"
 	transportGrpc "github.com/Kenji-Uema/clockEmulator/internal/transport/grpc"
 	clockEmuProto "github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/pb/clockEmu"
 
@@ -17,39 +20,55 @@ import (
 )
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+
 	clockEmuConfig := config.LoadConfig[config.ClockEmulatorConfig]()
 	rabbitMqConfig := config.LoadConfig[config.RabbitMqConfig]()
 	eventExchangeConfig := config.LoadConfig[config.DayChangeExchangeConfig]()
 
-	emu := app.NewClockEmulator(clockEmuConfig)
 	rabbitMqClient := mq.NewRabbitMqConnection(rabbitMqConfig)
-	eventPublisher := mq.NewRabbitMqPublisher(rabbitMqClient, eventExchangeConfig)
+	rabbitMqPublisher := mq.NewRabbitMqPublisher(rabbitMqClient, eventExchangeConfig)
+
+	emu := app.NewClockEmulator(clockEmuConfig)
+	eventEmitter := app.NewEventEmitter(rabbitMqPublisher)
+
+	var wg sync.WaitGroup
+	startDayChangeRoutine(ctx, &wg, emu, eventEmitter)
+	defer wg.Wait()
+
+	grpcServer, lis := startGrpcServer(emu)
 	defer func() {
-		if err := eventPublisher.Close(); err != nil {
-			log.Printf("close publisher: %v", err)
-		}
-		if err := rabbitMqClient.Close(); err != nil {
-			log.Printf("close rabbitmq connection: %v", err)
-		}
+		_ = lis.Close()
 	}()
 
-	dayChangeCh := make(chan time.Time)
-	go emu.DayChange(context.Background(), dayChangeCh)
-	go func() {
-		for newDate := range dayChangeCh {
-			mqMessage := dto.NewDateChangeDto(newDate, eventExchangeConfig.Name)
-			if err := eventPublisher.Publish(context.Background(), mqMessage); err != nil {
-				log.Printf("publish day change: %v", err)
-			}
-		}
-	}()
+	<-ctx.Done()
+	stop()
 
-	startGrpcServer(emu)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 
-	<-context.Background().Done()
+	gracefulStopGrpcServer(shutdownCtx, grpcServer)
+	gracefulStopRabbitMq(rabbitMqClient, rabbitMqPublisher)
 }
 
-func startGrpcServer(emu *app.ClockEmulator) {
+func startDayChangeRoutine(ctx context.Context, wg *sync.WaitGroup, emu *app.ClockEmulator, eventEmitter *app.EventEmitter) {
+	dayChangeCh := make(chan time.Time)
+
+	wg.Add(2)
+
+	go func() {
+		defer wg.Done()
+		emu.DayChange(ctx, dayChangeCh)
+		close(dayChangeCh)
+	}()
+
+	go func() {
+		defer wg.Done()
+		eventEmitter.DayChange(ctx, dayChangeCh)
+	}()
+}
+
+func startGrpcServer(emu *app.ClockEmulator) (*grpc.Server, net.Listener) {
 	grpcServer := grpc.NewServer()
 	clockEmuProto.RegisterClockServiceServer(grpcServer, transportGrpc.NewServer(emu))
 
@@ -65,4 +84,29 @@ func startGrpcServer(emu *app.ClockEmulator) {
 			log.Fatal(serveErr)
 		}
 	}()
+
+	return grpcServer, lis
+}
+
+func gracefulStopGrpcServer(ctx context.Context, server *grpc.Server) {
+	stopped := make(chan struct{})
+	go func() {
+		server.GracefulStop()
+		close(stopped)
+	}()
+
+	select {
+	case <-ctx.Done():
+		server.Stop()
+	case <-stopped:
+	}
+}
+
+func gracefulStopRabbitMq(rabbitMqClient *mq.RabbitMqConnection, eventPublisher port.MqPublisher) {
+	if err := eventPublisher.Close(); err != nil {
+		log.Printf("close publisher: %v", err)
+	}
+	if err := rabbitMqClient.Close(); err != nil {
+		log.Printf("close rabbitmq connection: %v", err)
+	}
 }

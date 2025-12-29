@@ -19,18 +19,16 @@ type DateChangeBody struct {
 }
 
 type DateChangeDto struct {
-	headers  map[string]string
-	body     DateChangeBody
-	exchange string
+	headers map[string]string
+	body    DateChangeBody
 }
 
-func NewDateChangeDto(newDate time.Time, exchange string) DateChangeDto {
+func NewDateChangeDto(newDate time.Time) DateChangeDto {
 	return DateChangeDto{
 		headers: map[string]string{},
 		body: DateChangeBody{
 			NewDate: newDate.Format("2006-01-02"),
 		},
-		exchange: exchange,
 	}
 }
 
@@ -43,7 +41,7 @@ func (d DateChangeDto) GetKey() string {
 }
 
 func (d DateChangeDto) GetExchange() string {
-	return d.exchange
+	return "ex.dayChange"
 }
 
 func (d DateChangeDto) GetBody() []byte {

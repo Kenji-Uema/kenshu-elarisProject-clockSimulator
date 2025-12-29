@@ -60,7 +60,7 @@ func (e *ClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {
 	now := e.Now()
 	currentDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 
-	ticker := time.NewTicker(30 * time.Second)
+	ticker := time.NewTicker(time.Duration(float64(time.Minute) / e.scale))
 	defer ticker.Stop()
 
 	for {
