@@ -1,19 +1,20 @@
-package main
+package transportGrpc
 
 import (
 	"context"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/proto"
+	"github.com/Kenji-Uema/clockEmulator/internal/app"
+	"github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/pb/clockEmu"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type Server struct {
 	clockEmuProto.ClockServiceServer
-	emu *ClockEmulator
+	emu *app.ClockEmulator
 }
 
-func NewServer(emu *ClockEmulator) *Server {
+func NewServer(emu *app.ClockEmulator) *Server {
 	return &Server{
 		emu: emu,
 	}

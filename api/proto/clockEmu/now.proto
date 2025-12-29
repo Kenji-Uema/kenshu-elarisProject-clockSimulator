@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 package clockEmulator;
-option go_package = "github.com/Kenji-Uema/clockEmulator/proto;clockEmuProto";
+option go_package = "github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/pb/clockEmu;clockEmuProto";
 
 import "google/protobuf/timestamp.proto";
 import "google/protobuf/empty.proto";

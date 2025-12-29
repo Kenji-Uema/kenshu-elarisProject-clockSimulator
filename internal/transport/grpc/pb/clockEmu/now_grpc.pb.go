@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.0
 // - protoc             (unknown)
-// source: internal/proto/clock.proto
+// source: clockEmu/now.proto
 
 package clockEmuProto
 
@@ -118,5 +118,5 @@ var ClockService_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "internal/proto/clock.proto",
+	Metadata: "clockEmu/now.proto",
 }

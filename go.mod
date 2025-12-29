@@ -5,7 +5,8 @@ go 1.24.0
 toolchain go1.24.1
 
 require (
-	google.golang.org/genproto/googleapis/api v0.0.0-20251222181119-0a764e51fe1b
+	github.com/caarlos0/env/v11 v11.3.1
+	github.com/rabbitmq/amqp091-go v1.10.0
 	google.golang.org/grpc v1.78.0
 	google.golang.org/protobuf v1.36.11
 )
