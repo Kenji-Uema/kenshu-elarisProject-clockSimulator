@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"net"
 	"os/signal"
@@ -22,14 +23,13 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 
-	clockEmuConfig := config.LoadConfig[config.ClockEmulatorConfig]()
-	rabbitMqConfig := config.LoadConfig[config.RabbitMqConfig]()
-	eventExchangeConfig := config.LoadConfig[config.DayChangeExchangeConfig]()
+	rabbitMqClient := mq.NewRabbitMqConnection()
+	rabbitMqPublisher, err := mq.NewRabbitMqPublisher(rabbitMqClient, mq.NewDayChangeExchange())
+	if err != nil {
+		log.Fatal(err)
+	}
 
-	rabbitMqClient := mq.NewRabbitMqConnection(rabbitMqConfig)
-	rabbitMqPublisher := mq.NewRabbitMqPublisher(rabbitMqClient, eventExchangeConfig)
-
-	emu := app.NewClockEmulator(clockEmuConfig)
+	emu := app.NewClockEmulator()
 	eventEmitter := app.NewEventEmitter(rabbitMqPublisher)
 
 	var wg sync.WaitGroup
@@ -69,16 +69,18 @@ func startDayChangeRoutine(ctx context.Context, wg *sync.WaitGroup, emu *app.Clo
 }
 
 func startGrpcServer(emu *app.ClockEmulator) (*grpc.Server, net.Listener) {
+	cfg := config.LoadConfig[config.GrpcConfig]()
+
 	grpcServer := grpc.NewServer()
 	clockEmuProto.RegisterClockServiceServer(grpcServer, transportGrpc.NewServer(emu))
 
-	lis, err := net.Listen("tcp", ":50051")
+	lis, err := net.Listen(cfg.Network, fmt.Sprintf("%s:%d", cfg.Address, cfg.Port))
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	go func() {
-		log.Println("gRPC listening on :50051")
+		log.Println("gRPC listening on:", cfg.Port)
 
 		if serveErr := grpcServer.Serve(lis); serveErr != nil {
 			log.Fatal(serveErr)

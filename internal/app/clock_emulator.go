@@ -32,13 +32,14 @@ type ClockEmulator struct {
 	scale     float64
 }
 
-func NewClockEmulator(config config.ClockEmulatorConfig) *ClockEmulator {
-	scale, err := timeUnitToScale(config.TimeUnit)
+func NewClockEmulator() *ClockEmulator {
+	cfg := config.LoadConfig[config.ClockEmulatorConfig]()
+	scale, err := timeUnitToScale(cfg.TimeUnit)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	startSim, err := time.Parse("2006-01-02", config.StartTime)
+	startSim, err := time.Parse("2006-01-02", cfg.StartTime)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -50,17 +51,17 @@ func NewClockEmulator(config config.ClockEmulatorConfig) *ClockEmulator {
 	}
 }
 
-func (e *ClockEmulator) Now() time.Time {
-	realElapsed := time.Since(e.startReal).Seconds()
-	simElapsed := realElapsed * e.scale
-	return e.startSim.Add(time.Duration(simElapsed) * time.Second)
+func (ce *ClockEmulator) Now() time.Time {
+	realElapsed := time.Since(ce.startReal).Seconds()
+	simElapsed := realElapsed * ce.scale
+	return ce.startSim.Add(time.Duration(simElapsed) * time.Second)
 }
 
-func (e *ClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {
-	now := e.Now()
+func (ce *ClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {
+	now := ce.Now()
 	currentDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 
-	ticker := time.NewTicker(time.Duration(float64(time.Minute) / e.scale))
+	ticker := time.NewTicker(time.Duration(float64(time.Minute) / ce.scale))
 	defer ticker.Stop()
 
 	for {
@@ -70,7 +71,7 @@ func (e *ClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {
 		case <-ticker.C:
 			log.Println("currentTime:", now)
 
-			now = e.Now()
+			now = ce.Now()
 			newDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 
 			if !newDay.Equal(currentDay) {

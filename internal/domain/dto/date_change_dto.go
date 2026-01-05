@@ -6,7 +6,6 @@ import (
 )
 
 type RabbitMqMessage interface {
-	GetExchange() string
 	GetKey() string
 	GetContentType() string
 	GetBody() []byte
@@ -38,10 +37,6 @@ func (d DateChangeDto) GetContentType() string {
 
 func (d DateChangeDto) GetKey() string {
 	return ""
-}
-
-func (d DateChangeDto) GetExchange() string {
-	return "ex.dayChange"
 }
 
 func (d DateChangeDto) GetBody() []byte {

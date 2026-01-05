@@ -3,10 +3,8 @@ package mq
 import (
 	"context"
 	"fmt"
-	"log"
-	"time"
+	"sync"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
 	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
 	"github.com/Kenji-Uema/clockEmulator/internal/port"
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -14,58 +12,92 @@ import (
 
 type rabbitMqPublisher struct {
 	channel       *amqp.Channel
+	exchange      port.MqExchange
 	confirmations <-chan amqp.Confirmation
+	pending       map[uint64]chan amqp.Confirmation
+	mu            sync.Mutex
 }
 
-func NewRabbitMqPublisher(client *RabbitMqConnection, cfg config.DayChangeExchangeConfig) port.MqPublisher {
+func NewRabbitMqPublisher(client *RabbitMqConnection, ex port.MqExchange) (port.MqPublisher, error) {
 	channel, err := client.conn.Channel()
 	if err != nil {
 		_ = client.conn.Close()
-		log.Fatal("create channel:", err)
+		return nil, fmt.Errorf("create channel: %w", err)
 	}
 
 	if err := channel.Confirm(false); err != nil {
 		_ = channel.Close()
-		log.Fatalf("enable confirm mode: %v", err)
+		return nil, fmt.Errorf("enable confirm mode: %w", err)
 	}
 
-	if err = channel.ExchangeDeclare(cfg.Name, cfg.Kind, cfg.Durable, cfg.AutoDelete, cfg.Internal, cfg.NoWait, nil); err != nil {
+	if err = ex.Declare(channel); err != nil {
 		_ = channel.Close()
-		log.Fatalf("declare exchange: %v", err)
+		return nil, fmt.Errorf("declare exchange: %w", err)
 	}
 
 	confirmations := channel.NotifyPublish(make(chan amqp.Confirmation, 1))
 
-	return &rabbitMqPublisher{channel: channel, confirmations: confirmations}
+	publisher := &rabbitMqPublisher{
+		channel:       channel,
+		exchange:      ex,
+		confirmations: confirmations,
+		pending:       make(map[uint64]chan amqp.Confirmation),
+	}
+	go publisher.watchConfirmations()
+
+	return publisher, nil
 }
 
 func (p *rabbitMqPublisher) Publish(ctx context.Context, message dto.RabbitMqMessage) error {
-	err := p.channel.PublishWithContext(ctx,
-		message.GetExchange(),
-		message.GetKey(),
-		false, false,
-		amqp.Publishing{
-			ContentType:  message.GetContentType(),
-			Body:         message.GetBody(),
-			DeliveryMode: amqp.Persistent,
-			Timestamp:    time.Now(),
-		},
-	)
-	if err != nil {
+	seqNo := p.channel.GetNextPublishSeqNo()
+	result := make(chan amqp.Confirmation, 1)
+	p.mu.Lock()
+	p.pending[seqNo] = result
+	p.mu.Unlock()
+
+	if err := p.exchange.Publish(ctx, p.channel, message); err != nil {
+		p.mu.Lock()
+		delete(p.pending, seqNo)
+		p.mu.Unlock()
 		return err
 	}
 
 	select {
-	case conf := <-p.confirmations:
+	case conf := <-result:
 		if !conf.Ack {
 			return fmt.Errorf("publish not acknowledged")
 		}
 		return nil
 	case <-ctx.Done():
+		p.mu.Lock()
+		delete(p.pending, seqNo)
+		p.mu.Unlock()
 		return ctx.Err()
 	}
 }
 
 func (p *rabbitMqPublisher) Close() error {
 	return p.channel.Close()
+}
+
+func (p *rabbitMqPublisher) watchConfirmations() {
+	for conf := range p.confirmations {
+		p.mu.Lock()
+		result := p.pending[conf.DeliveryTag]
+		if result != nil {
+			delete(p.pending, conf.DeliveryTag)
+		}
+		p.mu.Unlock()
+		if result != nil {
+			result <- conf
+			close(result)
+		}
+	}
+
+	p.mu.Lock()
+	for tag, result := range p.pending {
+		delete(p.pending, tag)
+		close(result)
+	}
+	p.mu.Unlock()
 }
