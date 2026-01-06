@@ -25,3 +25,7 @@ func NewRabbitMqConnection() *RabbitMqConnection {
 func (c *RabbitMqConnection) Close() error {
 	return c.conn.Close()
 }
+
+func (c *RabbitMqConnection) Channel() (*amqp.Channel, error) {
+	return c.conn.Channel()
+}
