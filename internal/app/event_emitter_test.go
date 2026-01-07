@@ -15,6 +15,20 @@ type mockPublisher struct {
 	err     error
 }
 
+type mockClockEmulator struct {
+	nextDates []time.Time
+}
+
+func (m *mockClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {
+	for _, next := range m.nextDates {
+		select {
+		case <-ctx.Done():
+			return
+		case out <- next:
+		}
+	}
+}
+
 func (m *mockPublisher) Publish(_ context.Context, d dto.RabbitMqMessage) error {
 	m.lastMsg = d
 	if m.callCh != nil {
@@ -36,10 +50,14 @@ func TestEventEmitterDayChangePublishes(t *testing.T) {
 	defer cancel()
 
 	in := make(chan time.Time, 1)
-	go emitter.DayChange(ctx, in)
+	clock := &mockClockEmulator{
+		nextDates: []time.Time{
+			time.Date(2024, 2, 3, 0, 0, 0, 0, time.UTC),
+		},
+	}
 
-	inputDate := time.Date(2024, 2, 3, 0, 0, 0, 0, time.UTC)
-	in <- inputDate
+	go clock.DayChange(ctx, in)
+	go emitter.DayChange(ctx, in)
 
 	select {
 	case <-callCh:

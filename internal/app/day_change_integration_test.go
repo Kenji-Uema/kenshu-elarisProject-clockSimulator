@@ -3,14 +3,12 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"testing"
 	"time"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
 	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/wait"
+	"github.com/testcontainers/testcontainers-go/modules/rabbitmq"
 )
 
 func TestDayChange_PublishesToRabbitMQ(t *testing.T) {
@@ -21,35 +19,19 @@ func TestDayChange_PublishesToRabbitMQ(t *testing.T) {
 	containerCtx, containerCancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	t.Cleanup(containerCancel)
 
-	req := testcontainers.ContainerRequest{
-		Image:        "rabbitmq:3.13-alpine",
-		ExposedPorts: []string{"5672/tcp"},
-		Env: map[string]string{
-			"RABBITMQ_DEFAULT_USER": "test",
-			"RABBITMQ_DEFAULT_PASS": "test",
-		},
-		WaitingFor: wait.ForListeningPort("5672/tcp").WithStartupTimeout(90 * time.Second),
-	}
-
-	rabbitContainer, err := testcontainers.GenericContainer(containerCtx, testcontainers.GenericContainerRequest{
-		ContainerRequest: req,
-		Started:          true,
-	})
+	rabbitContainer, err := rabbitmq.Run(containerCtx, "rabbitmq:3.13-alpine",
+		rabbitmq.WithAdminUsername("test"),
+		rabbitmq.WithAdminPassword("test"),
+	)
 	if err != nil {
 		t.Fatalf("start rabbitmq container: %v", err)
 	}
 	t.Cleanup(func() { _ = rabbitContainer.Terminate(context.Background()) })
 
-	host, err := rabbitContainer.Host(containerCtx)
+	amqpURL, err := rabbitContainer.AmqpURL(containerCtx)
 	if err != nil {
-		t.Fatalf("container host: %v", err)
+		t.Fatalf("container amqp url: %v", err)
 	}
-	port, err := rabbitContainer.MappedPort(containerCtx, "5672/tcp")
-	if err != nil {
-		t.Fatalf("container port: %v", err)
-	}
-
-	amqpURL := fmt.Sprintf("amqp://test:test@%s:%s", host, port.Port())
 	exchangeName := "ex.dayChange"
 
 	t.Setenv("RABBITMQ_URL", amqpURL)
@@ -88,15 +70,18 @@ func TestDayChange_PublishesToRabbitMQ(t *testing.T) {
 		t.Fatalf("queue consume: %v", err)
 	}
 
-	emu := NewClockEmulator()
-	emu.startReal = time.Now().Add(-59 * time.Second)
-
 	dayChangeCh := make(chan time.Time)
 	routineCtx, routineCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	t.Cleanup(routineCancel)
 
+	clock := &mockClockEmulator{
+		nextDates: []time.Time{
+			time.Date(2025, 1, 2, 0, 0, 0, 0, time.UTC),
+		},
+	}
+
 	go func() {
-		emu.DayChange(routineCtx, dayChangeCh)
+		clock.DayChange(routineCtx, dayChangeCh)
 		close(dayChangeCh)
 	}()
 

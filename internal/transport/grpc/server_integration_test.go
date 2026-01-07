@@ -15,23 +15,48 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-const bufSize = 1024 * 1024
-
 func TestClockServiceNow_Integration(t *testing.T) {
+	service := setupService(t)
+	client := setupClient(t)
+
+	t.Run("Get emulated time", func(t *testing.T) {
+		before := service.Now()
+		callCtx, callCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		t.Cleanup(callCancel)
+
+		resp, err := client.Now(callCtx, &emptypb.Empty{})
+		after := service.Now()
+
+		if err != nil {
+			t.Fatalf("Now: %v", err)
+		}
+		if resp.GetTime() == nil {
+			t.Fatal("Now response time is nil")
+		}
+
+		got := resp.GetTime().AsTime()
+		if got.Before(before) || got.After(after) {
+			t.Fatalf("Now response time out of bounds: got %v, expected between %v and %v", got, before, after)
+		}
+	})
+}
+
+func setupService(t *testing.T) *app.ClockEmulator {
 	t.Setenv("START_TIME", "2025-01-01")
 	t.Setenv("TIME_UNIT", "1")
 
+	server := grpc.NewServer()
+	service := app.NewClockEmulator()
+	clockEmuProto.RegisterClockServiceServer(server, NewServer(service))
+
+	return service
+}
+
+func setupClient(t *testing.T) clockEmuProto.ClockServiceClient {
+	const bufSize = 1024 * 1024
+
 	listener := bufconn.Listen(bufSize)
 	t.Cleanup(func() { _ = listener.Close() })
-
-	server := grpc.NewServer()
-	emu := app.NewClockEmulator()
-	clockEmuProto.RegisterClockServiceServer(server, NewServer(emu))
-
-	go func() {
-		_ = server.Serve(listener)
-	}()
-	t.Cleanup(server.Stop)
 
 	dialCtx, dialCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	t.Cleanup(dialCancel)
@@ -56,24 +81,5 @@ func TestClockServiceNow_Integration(t *testing.T) {
 		state = conn.GetState()
 	}
 
-	client := clockEmuProto.NewClockServiceClient(conn)
-
-	before := emu.Now()
-	callCtx, callCancel := context.WithTimeout(context.Background(), 2*time.Second)
-	t.Cleanup(callCancel)
-
-	resp, err := client.Now(callCtx, &emptypb.Empty{})
-	after := emu.Now()
-
-	if err != nil {
-		t.Fatalf("Now: %v", err)
-	}
-	if resp.GetTime() == nil {
-		t.Fatal("Now response time is nil")
-	}
-
-	got := resp.GetTime().AsTime()
-	if got.Before(before) || got.After(after) {
-		t.Fatalf("Now response time out of bounds: got %v, expected between %v and %v", got, before, after)
-	}
+	return clockEmuProto.NewClockServiceClient(conn)
 }
