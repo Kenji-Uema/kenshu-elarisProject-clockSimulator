@@ -32,29 +32,33 @@ type ClockEmulator struct {
 	scale     float64
 }
 
-func NewClockEmulator() *ClockEmulator {
+func NewClockEmulator() (*ClockEmulator, error) {
 	cfg := config.LoadConfig[config.ClockEmulatorConfig]()
 	scale, err := timeUnitToScale(cfg.TimeUnit)
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 
 	startSim, err := time.Parse("2006-01-02", cfg.StartTime)
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 
 	return &ClockEmulator{
 		startReal: time.Now(),
 		startSim:  startSim,
 		scale:     scale,
-	}
+	}, nil
 }
 
 func (ce *ClockEmulator) Now() time.Time {
 	realElapsed := time.Since(ce.startReal).Seconds()
 	simElapsed := realElapsed * ce.scale
-	return ce.startSim.Add(time.Duration(simElapsed) * time.Second)
+
+	now := ce.startSim.Add(time.Duration(simElapsed) * time.Second)
+	log.Println("sim current time:", now)
+
+	return now
 }
 
 func (ce *ClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {

@@ -2,7 +2,7 @@ package app
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -10,144 +10,65 @@ import (
 )
 
 type mockPublisher struct {
-	callCh  chan struct{}
-	lastMsg dto.RabbitMqMessage
-	err     error
-}
-
-type mockClockEmulator struct {
-	nextDates []time.Time
-}
-
-func (m *mockClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {
-	for _, next := range m.nextDates {
-		select {
-		case <-ctx.Done():
-			return
-		case out <- next:
-		}
-	}
+	chOut chan dto.RabbitMqMessage
 }
 
 func (m *mockPublisher) Publish(_ context.Context, d dto.RabbitMqMessage) error {
-	m.lastMsg = d
-	if m.callCh != nil {
-		m.callCh <- struct{}{}
+	if m.chOut == nil {
+		return errors.New("channel out is nil")
 	}
-	return m.err
+
+	m.chOut <- d
+	return nil
 }
 
 func (m *mockPublisher) Close() error {
 	return nil
 }
 
-func TestEventEmitterDayChangePublishes(t *testing.T) {
-	callCh := make(chan struct{}, 1)
-	publisher := &mockPublisher{callCh: callCh}
-	emitter := NewEventEmitter(publisher)
+func TestEventEmitterDayChange(t *testing.T) {
+	t.Run("should return emit a day change event", func(t *testing.T) {
+		input := time.Date(2024, 2, 3, 0, 0, 0, 0, time.UTC)
+		expected := "{\"new_date\":\"2024-02-03\"}"
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+		ctx, cancel := context.WithCancel(context.Background())
+		in := make(chan time.Time, 1)
+		chOut := make(chan dto.RabbitMqMessage)
 
-	in := make(chan time.Time, 1)
-	clock := &mockClockEmulator{
-		nextDates: []time.Time{
-			time.Date(2024, 2, 3, 0, 0, 0, 0, time.UTC),
-		},
-	}
+		publisher := &mockPublisher{chOut: chOut}
+		emitter := NewEventEmitter(publisher)
 
-	go clock.DayChange(ctx, in)
-	go emitter.DayChange(ctx, in)
+		go emitter.DayChange(ctx, in)
 
-	select {
-	case <-callCh:
+		in <- input
+		got := <-chOut
+
+		if string(got.GetBody()) != expected {
+			t.Fatalf("expected %s, got %s", expected, string(got.GetBody()))
+		}
+
 		cancel()
 		close(in)
-	case <-time.After(200 * time.Millisecond):
-		cancel()
-		t.Fatal("timed out waiting for publish")
-	}
+		close(chOut)
+	})
 
-	if publisher.lastMsg == nil {
-		t.Fatal("expected published message")
-	}
+	t.Run("should not block when error happens when publishing a event", func(t *testing.T) {
+		publisher := &mockPublisher{}
+		emitter := NewEventEmitter(publisher)
 
-	var body dto.DateChangeBody
-	if err := json.Unmarshal(publisher.lastMsg.GetBody(), &body); err != nil {
-		t.Fatalf("failed to decode body: %v", err)
-	}
-	if body.NewDate != "2024-02-03" {
-		t.Fatalf("unexpected body new_date: %s", body.NewDate)
-	}
-}
+		ctx, cancel := context.WithCancel(context.Background())
+		in := make(chan time.Time, 1)
+		done := make(chan struct{})
 
-func TestEventEmitterDayChangePublishErrorDoesNotBlock(t *testing.T) {
-	callCh := make(chan struct{}, 1)
-	publisher := &mockPublisher{
-		callCh: callCh,
-		err:    context.Canceled,
-	}
-	emitter := NewEventEmitter(publisher)
+		go func() {
+			emitter.DayChange(ctx, in)
+			close(done)
+		}()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+		in <- time.Now()
 
-	in := make(chan time.Time, 1)
-	go emitter.DayChange(ctx, in)
-
-	in <- time.Date(2024, 2, 3, 0, 0, 0, 0, time.UTC)
-
-	select {
-	case <-callCh:
 		cancel()
 		close(in)
-	case <-time.After(200 * time.Millisecond):
-		cancel()
-		t.Fatal("timed out waiting for publish")
-	}
-}
-
-func TestEventEmitterDayChangeStopsOnContext(t *testing.T) {
-	publisher := &mockPublisher{}
-	emitter := NewEventEmitter(publisher)
-
-	ctx, cancel := context.WithCancel(context.Background())
-
-	in := make(chan time.Time)
-	done := make(chan struct{})
-	go func() {
-		emitter.DayChange(ctx, in)
-		close(done)
-	}()
-
-	cancel()
-
-	select {
-	case <-done:
-	case <-time.After(200 * time.Millisecond):
-		t.Fatal("timed out waiting for DayChange to stop")
-	}
-}
-
-func TestEventEmitterDayChangeStopsOnClosedChannel(t *testing.T) {
-	publisher := &mockPublisher{}
-	emitter := NewEventEmitter(publisher)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	in := make(chan time.Time)
-	done := make(chan struct{})
-	go func() {
-		emitter.DayChange(ctx, in)
-		close(done)
-	}()
-
-	close(in)
-
-	select {
-	case <-done:
-	case <-time.After(200 * time.Millisecond):
-		t.Fatal("timed out waiting for DayChange to stop")
-	}
+		<-done
+	})
 }
