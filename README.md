@@ -22,8 +22,11 @@ All configuration is via environment variables.
 
 - `START_TIME` (default: `2025-01-01`) Date in `YYYY-MM-DD`.
 - `TIME_UNIT` (default: `1`) Allowed values: `1`, `5`, `10`, `30`.
-  - `1` means 1 real second equals 1 simulated minute.
-  - `5` means 1 real second equals 5 simulated minutes, etc.
+  - The value represents how many real minutes equal one simulated day.
+  - `1` means 1 real minute equals 1 simulated day.
+  - `5` means 5 real minutes equals 1 simulated day.
+  - `10` means 10 real minutes equals 1 simulated day.
+  - `30` means 30 real minutes equals 1 simulated day.
 
 ### gRPC
 

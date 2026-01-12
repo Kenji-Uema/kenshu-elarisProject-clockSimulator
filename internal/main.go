@@ -28,7 +28,10 @@ func main() {
 		log.Fatal(err)
 	}
 
-	emu, _ := app.NewClockEmulator()
+	emu, err := app.NewClockEmulator()
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	var wg sync.WaitGroup
 	startDayChangeRoutine(ctx, &wg, emu, rabbitMqClient)
