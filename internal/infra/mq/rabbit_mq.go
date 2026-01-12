@@ -1,7 +1,7 @@
 package mq
 
 import (
-	"log"
+	"fmt"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/config"
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -11,15 +11,15 @@ type RabbitMqConnection struct {
 	conn *amqp.Connection
 }
 
-func NewRabbitMqConnection() *RabbitMqConnection {
+func NewRabbitMqConnection() (*RabbitMqConnection, error) {
 	cfg := config.LoadConfig[config.RabbitMqConfig]()
 
 	conn, err := amqp.Dial(cfg.Url)
 	if err != nil {
-		log.Fatalf("dial rabbitmq: %v", err)
+		return nil, fmt.Errorf("dial rabbitmq: %w", err)
 	}
 
-	return &RabbitMqConnection{conn: conn}
+	return &RabbitMqConnection{conn: conn}, nil
 }
 
 func (c *RabbitMqConnection) Close() error {

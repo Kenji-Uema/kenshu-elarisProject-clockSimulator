@@ -134,7 +134,7 @@ func TestClockEmulatorDayChange(t *testing.T) {
 	cancel()
 	expected := time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC)
 	if !day.Equal(expected) {
-		t.Fatalf("DayChange emitted %v, expected %v", day, expected)
+		t.Fatalf("Emit emitted %v, expected %v", day, expected)
 	}
 
 	printTestResults(

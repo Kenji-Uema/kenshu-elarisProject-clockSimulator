@@ -10,10 +10,10 @@ import (
 )
 
 type mockPublisher struct {
-	chOut chan dto.RabbitMqMessage
+	chOut chan dto.DateChangeDto
 }
 
-func (m *mockPublisher) Publish(_ context.Context, d dto.RabbitMqMessage) error {
+func (m *mockPublisher) Publish(_ context.Context, d dto.DateChangeDto) error {
 	if m.chOut == nil {
 		return errors.New("channel out is nil")
 	}
@@ -33,12 +33,12 @@ func TestEventEmitterDayChange(t *testing.T) {
 
 		ctx, cancel := context.WithCancel(context.Background())
 		in := make(chan time.Time, 1)
-		chOut := make(chan dto.RabbitMqMessage)
+		chOut := make(chan dto.DateChangeDto)
 
 		publisher := &mockPublisher{chOut: chOut}
-		emitter := NewEventEmitter(publisher)
+		emitter := NewDayChangeEventEmitter(publisher)
 
-		go emitter.DayChange(ctx, in)
+		go emitter.Emit(ctx, in)
 
 		in <- input
 		got := <-chOut
@@ -54,14 +54,14 @@ func TestEventEmitterDayChange(t *testing.T) {
 
 	t.Run("should not block when error happens when publishing a event", func(t *testing.T) {
 		publisher := &mockPublisher{}
-		emitter := NewEventEmitter(publisher)
+		emitter := NewDayChangeEventEmitter(publisher)
 
 		ctx, cancel := context.WithCancel(context.Background())
 		in := make(chan time.Time, 1)
 		done := make(chan struct{})
 
 		go func() {
-			emitter.DayChange(ctx, in)
+			emitter.Emit(ctx, in)
 			close(done)
 		}()
 

@@ -12,8 +12,8 @@ import (
 
 	"github.com/Kenji-Uema/clockEmulator/internal/app"
 	"github.com/Kenji-Uema/clockEmulator/internal/config"
+	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
 	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
-	"github.com/Kenji-Uema/clockEmulator/internal/port"
 	transportGrpc "github.com/Kenji-Uema/clockEmulator/internal/transport/grpc"
 	clockEmuProto "github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/pb/clockEmu"
 
@@ -23,17 +23,15 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 
-	rabbitMqClient := mq.NewRabbitMqConnection()
-	rabbitMqPublisher, err := mq.NewRabbitMqPublisher(rabbitMqClient, mq.NewDayChangeExchange())
+	rabbitMqClient, err := mq.NewRabbitMqConnection()
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	emu := app.NewClockEmulator()
-	eventEmitter := app.NewEventEmitter(rabbitMqPublisher)
+	emu, _ := app.NewClockEmulator()
 
 	var wg sync.WaitGroup
-	startDayChangeRoutine(ctx, &wg, emu, eventEmitter)
+	startDayChangeRoutine(ctx, &wg, emu, rabbitMqClient)
 	defer wg.Wait()
 
 	grpcServer, lis := startGrpcServer(emu)
@@ -48,10 +46,10 @@ func main() {
 	defer cancel()
 
 	gracefulStopGrpcServer(shutdownCtx, grpcServer)
-	gracefulStopRabbitMq(rabbitMqClient, rabbitMqPublisher)
+	gracefulStopRabbitMq(rabbitMqClient)
 }
 
-func startDayChangeRoutine(ctx context.Context, wg *sync.WaitGroup, emu *app.ClockEmulator, eventEmitter *app.EventEmitter) {
+func startDayChangeRoutine(ctx context.Context, wg *sync.WaitGroup, emu *app.ClockEmulator, rabbitMqClient *mq.RabbitMqConnection) {
 	dayChangeCh := make(chan time.Time)
 
 	wg.Add(2)
@@ -64,7 +62,21 @@ func startDayChangeRoutine(ctx context.Context, wg *sync.WaitGroup, emu *app.Clo
 
 	go func() {
 		defer wg.Done()
-		eventEmitter.DayChange(ctx, dayChangeCh)
+
+		publisher, err := mq.NewRabbitMqPublisher[dto.DateChangeDto](rabbitMqClient, mq.NewDayChangeExchange())
+		eventEmitter := app.NewDayChangeEventEmitter(publisher)
+
+		if err != nil {
+			log.Printf("create publisher error: %v", err)
+			return
+		}
+		defer func() {
+			if err := publisher.Close(); err != nil {
+				log.Printf("close publisher error: %v", err)
+			}
+		}()
+
+		eventEmitter.Emit(ctx, dayChangeCh)
 	}()
 }
 
@@ -104,10 +116,7 @@ func gracefulStopGrpcServer(ctx context.Context, server *grpc.Server) {
 	}
 }
 
-func gracefulStopRabbitMq(rabbitMqClient *mq.RabbitMqConnection, eventPublisher port.MqPublisher) {
-	if err := eventPublisher.Close(); err != nil {
-		log.Printf("close publisher: %v", err)
-	}
+func gracefulStopRabbitMq(rabbitMqClient *mq.RabbitMqConnection) {
 	if err := rabbitMqClient.Close(); err != nil {
 		log.Printf("close rabbitmq connection: %v", err)
 	}

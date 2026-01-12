@@ -41,7 +41,10 @@ func NewClockEmulator() (*ClockEmulator, error) {
 
 	startSim, err := time.Parse("2006-01-02", cfg.StartTime)
 	if err != nil {
-		return nil, err
+		startSim, err = time.Parse(time.RFC3339, cfg.StartTime)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	return &ClockEmulator{
@@ -56,7 +59,6 @@ func (ce *ClockEmulator) Now() time.Time {
 	simElapsed := realElapsed * ce.scale
 
 	now := ce.startSim.Add(time.Duration(simElapsed) * time.Second)
-	log.Println("sim current time:", now)
 
 	return now
 }
@@ -73,8 +75,6 @@ func (ce *ClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			log.Println("currentTime:", now)
-
 			now = ce.Now()
 			newDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 

@@ -7,12 +7,12 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-type MqPublisher interface {
-	Publish(ctx context.Context, message dto.RabbitMqMessage) error
+type MqPublisher[T dto.RabbitMqMessage] interface {
+	Publish(ctx context.Context, message T) error
 	Close() error
 }
 
-type MqExchange interface {
+type MqExchange[T dto.RabbitMqMessage] interface {
 	Declare(channel *amqp.Channel) error
-	Publish(ctx context.Context, channel *amqp.Channel, message dto.RabbitMqMessage) error
+	Publish(ctx context.Context, channel *amqp.Channel, message T) error
 }

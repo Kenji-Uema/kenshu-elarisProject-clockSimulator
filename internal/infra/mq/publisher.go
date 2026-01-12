@@ -3,25 +3,21 @@ package mq
 import (
 	"context"
 	"fmt"
-	"sync"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
 	"github.com/Kenji-Uema/clockEmulator/internal/port"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-type rabbitMqPublisher struct {
-	channel       *amqp.Channel
-	exchange      port.MqExchange
-	confirmations <-chan amqp.Confirmation
-	pending       map[uint64]chan amqp.Confirmation
-	mu            sync.Mutex
+type rabbitMqPublisher[T dto.RabbitMqMessage] struct {
+	channel      *amqp.Channel
+	exchange     port.MqExchange[T]
+	confirmation <-chan amqp.Confirmation
 }
 
-func NewRabbitMqPublisher(client *RabbitMqConnection, ex port.MqExchange) (port.MqPublisher, error) {
+func NewRabbitMqPublisher[T dto.RabbitMqMessage](client *RabbitMqConnection, ex port.MqExchange[T]) (port.MqPublisher[T], error) {
 	channel, err := client.conn.Channel()
 	if err != nil {
-		_ = client.conn.Close()
 		return nil, fmt.Errorf("create channel: %w", err)
 	}
 
@@ -35,69 +31,35 @@ func NewRabbitMqPublisher(client *RabbitMqConnection, ex port.MqExchange) (port.
 		return nil, fmt.Errorf("declare exchange: %w", err)
 	}
 
-	confirmations := channel.NotifyPublish(make(chan amqp.Confirmation, 1))
+	confirmation := channel.NotifyPublish(make(chan amqp.Confirmation, 1))
 
-	publisher := &rabbitMqPublisher{
-		channel:       channel,
-		exchange:      ex,
-		confirmations: confirmations,
-		pending:       make(map[uint64]chan amqp.Confirmation),
+	publisher := &rabbitMqPublisher[T]{
+		channel:      channel,
+		exchange:     ex,
+		confirmation: confirmation,
 	}
-	go publisher.watchConfirmations()
 
 	return publisher, nil
 }
 
-func (p *rabbitMqPublisher) Publish(ctx context.Context, message dto.RabbitMqMessage) error {
-	seqNo := p.channel.GetNextPublishSeqNo()
-	result := make(chan amqp.Confirmation, 1)
-	p.mu.Lock()
-	p.pending[seqNo] = result
-	p.mu.Unlock()
+func (p *rabbitMqPublisher[T]) Publish(ctx context.Context, message T) error {
 
 	if err := p.exchange.Publish(ctx, p.channel, message); err != nil {
-		p.mu.Lock()
-		delete(p.pending, seqNo)
-		p.mu.Unlock()
 		return err
 	}
 
 	select {
-	case conf := <-result:
+	case conf := <-p.confirmation:
 		if !conf.Ack {
 			return fmt.Errorf("publish not acknowledged")
 		}
 		return nil
 	case <-ctx.Done():
-		p.mu.Lock()
-		delete(p.pending, seqNo)
-		p.mu.Unlock()
+		_ = p.channel.Close()
 		return ctx.Err()
 	}
 }
 
-func (p *rabbitMqPublisher) Close() error {
+func (p *rabbitMqPublisher[T]) Close() error {
 	return p.channel.Close()
-}
-
-func (p *rabbitMqPublisher) watchConfirmations() {
-	for conf := range p.confirmations {
-		p.mu.Lock()
-		result := p.pending[conf.DeliveryTag]
-		if result != nil {
-			delete(p.pending, conf.DeliveryTag)
-		}
-		p.mu.Unlock()
-		if result != nil {
-			result <- conf
-			close(result)
-		}
-	}
-
-	p.mu.Lock()
-	for tag, result := range p.pending {
-		delete(p.pending, tag)
-		close(result)
-	}
-	p.mu.Unlock()
 }
