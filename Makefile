@@ -3,3 +3,6 @@ build: generate
 
 generate:
 	npx buf generate
+
+docker-build:
+	docker build -t clock-emulator .
