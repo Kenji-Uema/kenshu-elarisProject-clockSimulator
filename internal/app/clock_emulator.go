@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"time"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/config"
@@ -80,7 +80,7 @@ func (ce *ClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {
 
 			if !newDay.Equal(currentDay) {
 				currentDay = newDay
-				log.Println("new day:", currentDay)
+				slog.Info("date has changed!", "date", currentDay)
 				out <- currentDay
 			}
 		}

@@ -1,0 +1,45 @@
+package transport
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/Kenji-Uema/clockEmulator/internal/config"
+	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
+	"github.com/Kenji-Uema/clockEmulator/internal/transport/http/probe"
+)
+
+func StartHTTPServer(rabbitMqClient *mq.RabbitMqConnection) *http.Server {
+	cfg := config.LoadConfig[config.ProbeConfig]()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", probe.HealthHandler)
+	mux.HandleFunc("/ready", probe.ReadinessHandler(rabbitMqClient))
+
+	server := &http.Server{
+		Addr:              fmt.Sprintf("%s:%d", cfg.Address, cfg.Port),
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	go func() {
+		slog.Info("http health listening", "address", server.Addr)
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("http serve", err)
+		}
+	}()
+
+	return server
+}
+
+func ShutDownHTTPServer(server *http.Server) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := server.Shutdown(ctx); err != nil {
+		slog.Error("http shutdown", err)
+	}
+}

@@ -2,125 +2,74 @@ package main
 
 import (
 	"context"
-	"fmt"
-	"log"
-	"net"
+	"os"
 	"os/signal"
-	"sync"
 	"syscall"
 	"time"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/app"
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
-	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
-	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
-	transportGrpc "github.com/Kenji-Uema/clockEmulator/internal/transport/grpc"
-	clockEmuProto "github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/pb/clockEmu"
+	"log/slog"
 
-	"google.golang.org/grpc"
+	"github.com/Kenji-Uema/clockEmulator/internal/app"
+	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
+	"github.com/Kenji-Uema/clockEmulator/internal/tooling/log"
+	"github.com/Kenji-Uema/clockEmulator/internal/tooling/telemetry"
+	"github.com/Kenji-Uema/clockEmulator/internal/transport"
 )
 
+func exitOnError(errMsg string, err error) {
+	if err != nil {
+		slog.Error(errMsg, "error", err)
+		os.Exit(1)
+	}
+}
+
 func main() {
+	startTime := time.Now()
+	slog.SetDefault(log.NewLogger())
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 
+	slog.Info("Clock Emulation Starting")
+
+	telemetryShutdown, err := telemetry.Init(ctx)
+	exitOnError("telemetry init", err)
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := telemetryShutdown(shutdownCtx); err != nil {
+			slog.Error("telemetry shutdown", "error", err)
+		}
+	}()
+
 	rabbitMqClient, err := mq.NewRabbitMqConnection()
-	if err != nil {
-		log.Fatal(err)
-	}
+	exitOnError("create rabbitmq connection", err)
+	defer func() {
+		if err := rabbitMqClient.Close(); err != nil {
+			slog.Error("close rabbitmq connection", "error", err)
+		}
+	}()
 
 	emu, err := app.NewClockEmulator()
-	if err != nil {
-		log.Fatal(err)
-	}
+	exitOnError("create clock emulator", err)
 
-	var wg sync.WaitGroup
-	startDayChangeRoutine(ctx, &wg, emu, rabbitMqClient)
-	defer wg.Wait()
-
-	grpcServer, lis := startGrpcServer(emu)
+	grpcServer, lis, err := transport.StartGrpcServer(emu)
+	exitOnError("start grpc server", err)
 	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		transport.GracefulStopGrpcServer(shutdownCtx, grpcServer)
 		_ = lis.Close()
 	}()
 
+	app.StartDayChangeRoutine(ctx, emu, rabbitMqClient)
+
+	httpServer := transport.StartHTTPServer(rabbitMqClient)
+	defer transport.ShutDownHTTPServer(httpServer)
+
+	startupDuration := time.Since(startTime)
+	slog.Info("Clock Emulation Started", "start_up_duration_ms", startupDuration.Milliseconds())
+	telemetry.StartupHistogram.Record(ctx, startupDuration.Milliseconds())
+
 	<-ctx.Done()
 	stop()
-
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	gracefulStopGrpcServer(shutdownCtx, grpcServer)
-	gracefulStopRabbitMq(rabbitMqClient)
-}
-
-func startDayChangeRoutine(ctx context.Context, wg *sync.WaitGroup, emu *app.ClockEmulator, rabbitMqClient *mq.RabbitMqConnection) {
-	dayChangeCh := make(chan time.Time)
-
-	wg.Add(2)
-
-	go func() {
-		defer wg.Done()
-		emu.DayChange(ctx, dayChangeCh)
-		close(dayChangeCh)
-	}()
-
-	go func() {
-		defer wg.Done()
-
-		publisher, err := mq.NewRabbitMqPublisher[dto.DateChangeDto](rabbitMqClient, mq.NewDayChangeExchange())
-		eventEmitter := app.NewDayChangeEventEmitter(publisher)
-
-		if err != nil {
-			log.Printf("create publisher error: %v", err)
-			return
-		}
-		defer func() {
-			if err := publisher.Close(); err != nil {
-				log.Printf("close publisher error: %v", err)
-			}
-		}()
-
-		eventEmitter.Emit(ctx, dayChangeCh)
-	}()
-}
-
-func startGrpcServer(emu *app.ClockEmulator) (*grpc.Server, net.Listener) {
-	cfg := config.LoadConfig[config.GrpcConfig]()
-
-	grpcServer := grpc.NewServer()
-	clockEmuProto.RegisterClockServiceServer(grpcServer, transportGrpc.NewServer(emu))
-
-	lis, err := net.Listen(cfg.Network, fmt.Sprintf("%s:%d", cfg.Address, cfg.Port))
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	go func() {
-		log.Println("gRPC listening on:", cfg.Port)
-
-		if serveErr := grpcServer.Serve(lis); serveErr != nil {
-			log.Fatal(serveErr)
-		}
-	}()
-
-	return grpcServer, lis
-}
-
-func gracefulStopGrpcServer(ctx context.Context, server *grpc.Server) {
-	stopped := make(chan struct{})
-	go func() {
-		server.GracefulStop()
-		close(stopped)
-	}()
-
-	select {
-	case <-ctx.Done():
-		server.Stop()
-	case <-stopped:
-	}
-}
-
-func gracefulStopRabbitMq(rabbitMqClient *mq.RabbitMqConnection) {
-	if err := rabbitMqClient.Close(); err != nil {
-		log.Printf("close rabbitmq connection: %v", err)
-	}
 }

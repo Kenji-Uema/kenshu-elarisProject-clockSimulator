@@ -22,6 +22,10 @@ func NewRabbitMqConnection() (*RabbitMqConnection, error) {
 	return &RabbitMqConnection{conn: conn}, nil
 }
 
+func (c *RabbitMqConnection) IsConnectionOpen() bool {
+	return !c.conn.IsClosed()
+}
+
 func (c *RabbitMqConnection) Close() error {
 	return c.conn.Close()
 }

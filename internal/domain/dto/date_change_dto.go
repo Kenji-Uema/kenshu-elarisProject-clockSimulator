@@ -2,7 +2,7 @@ package dto
 
 import (
 	"encoding/json"
-	"log"
+	"log/slog"
 	"time"
 )
 
@@ -44,7 +44,7 @@ func (d DateChangeDto) GetBody() []byte {
 	b, err := json.Marshal(d.body)
 
 	if err != nil {
-		log.Printf("marshal body error: %v", err)
+		slog.Error("marshal date change body", "error", err)
 		return nil
 	}
 

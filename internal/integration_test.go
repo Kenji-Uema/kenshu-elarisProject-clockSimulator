@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
-	clockEmuProto "github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/pb/clockEmu"
+	"github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/clock/pb/clockEmu"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/testcontainers/testcontainers-go/modules/rabbitmq"
 	"google.golang.org/grpc"

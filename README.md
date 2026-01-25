@@ -34,6 +34,11 @@ All configuration is via environment variables.
 - `GRPC_ADDRESS` (default: `localhost`)
 - `GRPC_PORT` (default: `50051`)
 
+### HTTP
+
+- `HTTP_ADDRESS` (default: `0.0.0.0`)
+- `HTTP_PORT` (default: `8080`)
+
 ### RabbitMQ
 
 - `RABBITMQ_URL` (default: `amqp://guest:guest@localhost:32190`)
@@ -62,6 +67,15 @@ GRPC_ADDRESS=0.0.0.0 \
 GRPC_PORT=50051 \
 go run ./internal
 ```
+
+## Health Endpoints
+
+The service exposes HTTP endpoints for Kubernetes probes:
+
+- `GET /healthz`: calls `ClockService.Now` over gRPC.
+- `GET /readyz`: checks RabbitMQ and the OTEL collector (if enabled).
+
+Defaults: `HTTP_ADDRESS=0.0.0.0`, `HTTP_PORT=8080`.
 
 ## Tests
 

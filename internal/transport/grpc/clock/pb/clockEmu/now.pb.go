@@ -75,7 +75,7 @@ const file_clockEmu_now_proto_rawDesc = "" +
 	"\vNowResponse\x12.\n" +
 	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time2I\n" +
 	"\fClockService\x129\n" +
-	"\x03Now\x12\x16.google.protobuf.Empty\x1a\x1a.clockEmulator.NowResponseB9Z7github.com/Kenji-Uema/clockEmulator/proto;clockEmuProtob\x06proto3"
+	"\x03Now\x12\x16.google.protobuf.Empty\x1a\x1a.clockEmulator.NowResponseBWZUgithub.com/Kenji-Uema/clockEmulator/internal/transport/grpc/pb/clockEmu;clockEmuProtob\x06proto3"
 
 var (
 	file_clockEmu_now_proto_rawDescOnce sync.Once

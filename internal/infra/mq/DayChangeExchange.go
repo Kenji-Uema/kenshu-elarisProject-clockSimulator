@@ -8,6 +8,9 @@ import (
 	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
 	"github.com/Kenji-Uema/clockEmulator/internal/port"
 	amqp "github.com/rabbitmq/amqp091-go"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type DayChangeExchange struct {
@@ -23,6 +26,15 @@ func (ex *DayChangeExchange) Declare(channel *amqp.Channel) error {
 }
 
 func (ex *DayChangeExchange) Publish(ctx context.Context, channel *amqp.Channel, message dto.DateChangeDto) error {
+	headers := amqp.Table{}
+	if sc := trace.SpanContextFromContext(ctx); sc.HasTraceID() {
+		carrier := propagation.MapCarrier{}
+		otel.GetTextMapPropagator().Inject(ctx, carrier)
+		for k, v := range carrier {
+			headers[k] = v
+		}
+	}
+
 	return channel.PublishWithContext(ctx,
 		ex.cfg.Name,
 		message.GetKey(),
@@ -31,6 +43,7 @@ func (ex *DayChangeExchange) Publish(ctx context.Context, channel *amqp.Channel,
 			ContentType:  message.GetContentType(),
 			Body:         message.GetBody(),
 			DeliveryMode: amqp.Persistent,
+			Headers:      headers,
 			Timestamp:    time.Now(),
 		},
 	)
