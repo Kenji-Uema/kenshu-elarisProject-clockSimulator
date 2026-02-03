@@ -37,7 +37,10 @@ func (ee *DayChangeEventEmitter) Emit(ctx context.Context, in <-chan time.Time) 
 		select {
 		case <-ctx.Done():
 			return
-		case newDate := <-in:
+		case newDate, ok := <-in:
+			if !ok {
+				return
+			}
 			mqMessage := dto.NewDateChangeDto(newDate)
 			if err := ee.publisher.Publish(ctx, mqMessage); err != nil {
 				slog.Error("publish day change", "error", err)

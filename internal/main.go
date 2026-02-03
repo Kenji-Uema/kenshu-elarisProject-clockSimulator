@@ -63,8 +63,8 @@ func main() {
 
 	app.StartDayChangeRoutine(ctx, emu, rabbitMqClient)
 
-	httpServer := transport.StartHTTPServer(rabbitMqClient)
-	defer transport.ShutDownHTTPServer(httpServer)
+	probeServer := transport.StartHTTPServer(rabbitMqClient)
+	defer transport.ShutDownHTTPServer(probeServer)
 
 	startupDuration := time.Since(startTime)
 	slog.Info("Clock Emulation Started", "start_up_duration_ms", startupDuration.Milliseconds())
