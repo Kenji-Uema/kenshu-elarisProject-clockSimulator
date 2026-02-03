@@ -3,6 +3,7 @@ package telemetry
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -17,12 +18,10 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.21.0"
 )
 
-func Init(ctx context.Context) (func(context.Context) error, error) {
-	cfg := config.LoadConfig[config.TelemetryConfig]()
-
+func Init(ctx context.Context, cfg config.TelemetryConfig, appCfg config.AppConfig) (func(context.Context) error, error) {
 	otelResource, err := resource.New(ctx,
 		resource.WithTelemetrySDK(),
-		resource.WithAttributes(semconv.ServiceName(cfg.ServiceName)))
+		resource.WithAttributes(semconv.ServiceName(fmt.Sprintf("%s:%s", appCfg.ServiceName, appCfg.Version))))
 	if err != nil {
 		slog.Error("create otel resource", "error", err)
 		return nil, err
@@ -97,7 +96,7 @@ func newMeterProvider(ctx context.Context, otelResource *resource.Resource, cfg 
 
 func otelTraceOptions(cfg config.TelemetryConfig) []otlptracegrpc.Option {
 	opts := []otlptracegrpc.Option{
-		otlptracegrpc.WithEndpoint(cfg.OTLPEndpoint),
+		otlptracegrpc.WithEndpoint(fmt.Sprintf("%s:%d", cfg.OTLPEndpoint, cfg.OTLPGrpcPort)),
 	}
 	if cfg.OTLPInsecure {
 		opts = append(opts, otlptracegrpc.WithInsecure())
@@ -107,7 +106,7 @@ func otelTraceOptions(cfg config.TelemetryConfig) []otlptracegrpc.Option {
 
 func otelMetricOptions(cfg config.TelemetryConfig) []otlpmetricgrpc.Option {
 	opts := []otlpmetricgrpc.Option{
-		otlpmetricgrpc.WithEndpoint(cfg.OTLPEndpoint),
+		otlpmetricgrpc.WithEndpoint(fmt.Sprintf("%s:%d", cfg.OTLPEndpoint, cfg.OTLPGrpcPort)),
 	}
 	if cfg.OTLPInsecure {
 		opts = append(opts, otlpmetricgrpc.WithInsecure())

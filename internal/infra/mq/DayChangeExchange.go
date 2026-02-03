@@ -17,8 +17,8 @@ type DayChangeExchange struct {
 	cfg config.DayChangeExchangeConfig
 }
 
-func NewDayChangeExchange() port.MqExchange[dto.DateChangeDto] {
-	return &DayChangeExchange{config.LoadConfig[config.DayChangeExchangeConfig]()}
+func NewDayChangeExchange(cfg config.DayChangeExchangeConfig) port.MqExchange[dto.DateChangeDto] {
+	return &DayChangeExchange{cfg}
 }
 
 func (ex *DayChangeExchange) Declare(channel *amqp.Channel) error {

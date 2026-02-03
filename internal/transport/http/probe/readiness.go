@@ -11,13 +11,13 @@ import (
 	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
 )
 
-func ReadinessHandler(rabbitMqClient *mq.RabbitMqConnection) http.HandlerFunc {
+func ReadinessHandler(rabbitMqClient *mq.RabbitMqConnection, telemetryCfg config.TelemetryConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !rabbitMqClient.IsConnectionOpen() {
 			http.Error(w, "rabbitmq connection closed", http.StatusServiceUnavailable)
 			return
 		}
-		if err := checkOtelCollector(r.Context()); err != nil {
+		if err := checkOtelCollector(r.Context(), telemetryCfg); err != nil {
 			http.Error(w, "otel collector unreachable", http.StatusServiceUnavailable)
 			return
 		}
@@ -26,10 +26,8 @@ func ReadinessHandler(rabbitMqClient *mq.RabbitMqConnection) http.HandlerFunc {
 	}
 }
 
-func checkOtelCollector(ctx context.Context) error {
-	cfg := config.LoadConfig[config.TelemetryConfig]()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.HealthEndpoint, nil)
+func checkOtelCollector(ctx context.Context, cfg config.TelemetryConfig) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s:%d/health", cfg.OTLPEndpoint, cfg.OTLPHealthPort), nil)
 	if err != nil {
 		return err
 	}

@@ -14,20 +14,20 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-func HealthHandler(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-	defer cancel()
+func HealthHandler(cfg config.GrpcConfig) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
 
-	if err := checkGrpcNow(ctx); err != nil {
-		http.Error(w, "grpc now failed", http.StatusServiceUnavailable)
-		return
+		if err := checkGrpcNow(ctx, cfg); err != nil {
+			http.Error(w, "grpc now failed", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
 	}
-	w.WriteHeader(http.StatusOK)
 }
 
-func checkGrpcNow(ctx context.Context) error {
-	cfg := config.LoadConfig[config.GrpcConfig]()
-
+func checkGrpcNow(ctx context.Context, cfg config.GrpcConfig) error {
 	conn, err := grpc.NewClient(
 		fmt.Sprintf("%s:%d", cfg.Address, cfg.Port),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/app"
+	"github.com/Kenji-Uema/clockEmulator/internal/config"
 	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
 	"github.com/Kenji-Uema/clockEmulator/internal/tooling/log"
 	"github.com/Kenji-Uema/clockEmulator/internal/tooling/telemetry"
@@ -30,7 +31,22 @@ func main() {
 
 	slog.Info("Clock Emulation Starting")
 
-	telemetryShutdown, err := telemetry.Init(ctx)
+	appCfg, err := config.LoadConfig[config.AppConfig]()
+	exitOnError("app config load", err)
+	clockEmulationCfg, err := config.LoadConfig[config.ClockEmulatorConfig]()
+	exitOnError("clock emulator config load", err)
+	grpcCfg, err := config.LoadConfig[config.GrpcConfig]()
+	exitOnError("grpc config load", err)
+	probeCfg, err := config.LoadConfig[config.ProbeConfig]()
+	exitOnError("probe config load", err)
+	rabbitMqCfg, err := config.LoadConfig[config.RabbitMqConfig]()
+	exitOnError("rabbitmq config load", err)
+	dayChangeExchangeCfg, err := config.LoadConfig[config.DayChangeExchangeConfig]()
+	exitOnError("day change exchange config load", err)
+	telemetryCfg, err := config.LoadConfig[config.TelemetryConfig]()
+	exitOnError("telemetry config load", err)
+
+	telemetryShutdown, err := telemetry.Init(ctx, telemetryCfg, appCfg)
 	exitOnError("telemetry init", err)
 	defer func() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -40,7 +56,7 @@ func main() {
 		}
 	}()
 
-	rabbitMqClient, err := mq.NewRabbitMqConnection()
+	rabbitMqClient, err := mq.NewRabbitMqConnection(rabbitMqCfg)
 	exitOnError("create rabbitmq connection", err)
 	defer func() {
 		if err := rabbitMqClient.Close(); err != nil {
@@ -48,10 +64,10 @@ func main() {
 		}
 	}()
 
-	emu, err := app.NewClockEmulator()
+	emu, err := app.NewClockEmulator(clockEmulationCfg)
 	exitOnError("create clock emulator", err)
 
-	grpcServer, lis, err := transport.StartGrpcServer(emu)
+	grpcServer, lis, err := transport.StartGrpcServer(emu, grpcCfg)
 	exitOnError("start grpc server", err)
 	defer func() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -61,9 +77,9 @@ func main() {
 		_ = lis.Close()
 	}()
 
-	app.StartDayChangeRoutine(ctx, emu, rabbitMqClient)
+	app.StartDayChangeRoutine(ctx, emu, rabbitMqClient, dayChangeExchangeCfg)
 
-	probeServer := transport.StartHTTPServer(rabbitMqClient)
+	probeServer := transport.StartHTTPServer(rabbitMqClient, probeCfg, grpcCfg, telemetryCfg)
 	defer transport.ShutDownHTTPServer(probeServer)
 
 	startupDuration := time.Since(startTime)

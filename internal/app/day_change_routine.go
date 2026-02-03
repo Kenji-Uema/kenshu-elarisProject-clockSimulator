@@ -5,11 +5,12 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Kenji-Uema/clockEmulator/internal/config"
 	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
 	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
 )
 
-func StartDayChangeRoutine(ctx context.Context, emu *ClockEmulator, rabbitMqClient *mq.RabbitMqConnection) {
+func StartDayChangeRoutine(ctx context.Context, emu *ClockEmulator, rabbitMqClient *mq.RabbitMqConnection, exchangeCfg config.DayChangeExchangeConfig) {
 	dayChangeCh := make(chan time.Time)
 
 	go func() {
@@ -18,7 +19,7 @@ func StartDayChangeRoutine(ctx context.Context, emu *ClockEmulator, rabbitMqClie
 	}()
 
 	go func() {
-		publisher, err := mq.NewRabbitMqPublisher[dto.DateChangeDto](rabbitMqClient, mq.NewDayChangeExchange())
+		publisher, err := mq.NewRabbitMqPublisher[dto.DateChangeDto](rabbitMqClient, mq.NewDayChangeExchange(exchangeCfg))
 		eventEmitter := NewDayChangeEventEmitter(publisher)
 
 		if err != nil {

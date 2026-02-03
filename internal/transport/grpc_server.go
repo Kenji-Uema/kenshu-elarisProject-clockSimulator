@@ -14,9 +14,7 @@ import (
 	"google.golang.org/grpc"
 )
 
-func StartGrpcServer(emu *app.ClockEmulator) (*grpc.Server, net.Listener, error) {
-	cfg := config.LoadConfig[config.GrpcConfig]()
-
+func StartGrpcServer(emu *app.ClockEmulator, cfg config.GrpcConfig) (*grpc.Server, net.Listener, error) {
 	grpcServer := grpc.NewServer(
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 	)

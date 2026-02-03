@@ -11,10 +11,8 @@ type RabbitMqConnection struct {
 	conn *amqp.Connection
 }
 
-func NewRabbitMqConnection() (*RabbitMqConnection, error) {
-	cfg := config.LoadConfig[config.RabbitMqConfig]()
-
-	conn, err := amqp.Dial(cfg.Url)
+func NewRabbitMqConnection(cfg config.RabbitMqConfig) (*RabbitMqConnection, error) {
+	conn, err := amqp.Dial(fmt.Sprintf("amqp://%s:%s@%s:%d", cfg.Username, cfg.Password, cfg.Host, cfg.Port))
 	if err != nil {
 		return nil, fmt.Errorf("dial rabbitmq: %w", err)
 	}

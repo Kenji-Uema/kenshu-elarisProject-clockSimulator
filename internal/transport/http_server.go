@@ -13,15 +13,13 @@ import (
 	"github.com/Kenji-Uema/clockEmulator/internal/transport/http/probe"
 )
 
-func StartHTTPServer(rabbitMqClient *mq.RabbitMqConnection) *http.Server {
-	cfg := config.LoadConfig[config.ProbeConfig]()
-
+func StartHTTPServer(rabbitMqClient *mq.RabbitMqConnection, probeCfg config.ProbeConfig, grpcCfg config.GrpcConfig, telemetryCfg config.TelemetryConfig) *http.Server {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/health", probe.HealthHandler)
-	mux.HandleFunc("/ready", probe.ReadinessHandler(rabbitMqClient))
+	mux.HandleFunc("/health", probe.HealthHandler(grpcCfg))
+	mux.HandleFunc("/ready", probe.ReadinessHandler(rabbitMqClient, telemetryCfg))
 
 	server := &http.Server{
-		Addr:              fmt.Sprintf("%s:%d", cfg.Address, cfg.Port),
+		Addr:              fmt.Sprintf("%s:%d", probeCfg.Address, probeCfg.Port),
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}

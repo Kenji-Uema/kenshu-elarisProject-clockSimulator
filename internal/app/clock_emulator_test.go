@@ -5,6 +5,8 @@ import (
 	"log"
 	"testing"
 	"time"
+
+	"github.com/Kenji-Uema/clockEmulator/internal/config"
 )
 
 func FuzzTimeUnitToScale(f *testing.F) {
@@ -45,11 +47,12 @@ func FuzzTimeUnitToScale(f *testing.F) {
 func TestNewClockEmulator(t *testing.T) {
 	t.Run("valid config, should return clockEmulator", func(t *testing.T) {
 		const startTime = "2025-01-01"
-		const timeUnit = "1"
-		t.Setenv("START_TIME", startTime)
-		t.Setenv("TIME_UNIT", timeUnit)
+		const timeUnit = 1
 
-		ce, err := NewClockEmulator()
+		ce, err := NewClockEmulator(config.ClockEmulatorConfig{
+			StartTime: startTime,
+			TimeUnit:  timeUnit,
+		})
 		if err != nil {
 			t.Fatal("NewClockEmulator() should not return error when config is valid", err)
 		}
@@ -59,11 +62,12 @@ func TestNewClockEmulator(t *testing.T) {
 
 	t.Run("invalid time unit, should return error", func(t *testing.T) {
 		const startTime = "2025-01-01"
-		const timeUnit = "0"
-		t.Setenv("START_TIME", startTime)
-		t.Setenv("TIME_UNIT", timeUnit)
+		const timeUnit = 0
 
-		_, err := NewClockEmulator()
+		_, err := NewClockEmulator(config.ClockEmulatorConfig{
+			StartTime: startTime,
+			TimeUnit:  timeUnit,
+		})
 		if err == nil {
 			t.Fatal("NewClockEmulator() should return error for invalid time unit")
 		}
@@ -73,11 +77,12 @@ func TestNewClockEmulator(t *testing.T) {
 
 	t.Run("invalid start time, should return error", func(t *testing.T) {
 		const startTime = "2025-01-01-01"
-		const timeUnit = "1"
-		t.Setenv("START_TIME", startTime)
-		t.Setenv("TIME_UNIT", timeUnit)
+		const timeUnit = 1
 
-		_, err := NewClockEmulator()
+		_, err := NewClockEmulator(config.ClockEmulatorConfig{
+			StartTime: startTime,
+			TimeUnit:  timeUnit,
+		})
 		if err == nil {
 			t.Fatal("NewClockEmulator() returned non-nil")
 		}

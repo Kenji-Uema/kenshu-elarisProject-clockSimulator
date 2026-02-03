@@ -32,8 +32,7 @@ type ClockEmulator struct {
 	scale     float64
 }
 
-func NewClockEmulator() (*ClockEmulator, error) {
-	cfg := config.LoadConfig[config.ClockEmulatorConfig]()
+func NewClockEmulator(cfg config.ClockEmulatorConfig) (*ClockEmulator, error) {
 	scale, err := timeUnitToScale(cfg.TimeUnit)
 	if err != nil {
 		return nil, err

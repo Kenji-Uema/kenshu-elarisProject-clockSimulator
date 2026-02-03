@@ -5,4 +5,4 @@ generate:
 	npx buf generate
 
 docker-build:
-	docker build -t clock-emulator .
+	 docker build --build-arg SERVICE_NAME=clock-emulator --build-arg VERSION=latest -t clock-emulator:latest .
