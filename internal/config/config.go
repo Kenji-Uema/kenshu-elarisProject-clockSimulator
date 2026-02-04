@@ -12,19 +12,19 @@ type AppConfig struct {
 }
 
 type ClockEmulatorConfig struct {
-	StartTime string `env:"START_TIME" envDefault:"2025-01-01"`
-	TimeUnit  int    `env:"TIME_UNIT" envDefault:"1"`
+	StartTime string `env:"START_TIME" required:"true"`
+	TimeUnit  int    `env:"TIME_UNIT" required:"true"`
 }
 
 type GrpcConfig struct {
-	Network string `env:"GRPC_NETWORK" envDefault:"tcp"`
-	Address string `env:"GRPC_ADDRESS" envDefault:"localhost"`
-	Port    int    `env:"GRPC_PORT" envDefault:"50051"`
+	Network string `env:"GRPC_NETWORK" required:"true"`
+	Address string `env:"GRPC_ADDRESS" required:"true"`
+	Port    int    `env:"GRPC_PORT" required:"true"`
 }
 
 type ProbeConfig struct {
-	Address string `env:"HTTP_ADDRESS" envDefault:"0.0.0.0"`
-	Port    int    `env:"HTTP_PORT" envDefault:"8080"`
+	Address string `env:"PROBE_HTTP_ADDRESS" required:"true"`
+	Port    int    `env:"PROBE_HTTP_PORT" required:"true"`
 }
 
 type RabbitMqConfig struct {
@@ -32,7 +32,6 @@ type RabbitMqConfig struct {
 	Password string `env:"RABBITMQ_PASSWORD" required:"true"`
 	Host     string `env:"RABBITMQ_HOST" required:"true"`
 	Port     int    `env:"RABBITMQ_PORT" required:"true"`
-	Url      string `env:"RABBITMQ_URL,required" envDefault:""`
 }
 
 type DayChangeExchangeConfig struct {
