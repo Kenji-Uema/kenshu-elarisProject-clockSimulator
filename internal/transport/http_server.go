@@ -15,8 +15,8 @@ import (
 
 func StartHTTPServer(rabbitMqClient *mq.RabbitMqConnection, probeCfg config.ProbeConfig, grpcCfg config.GrpcConfig, telemetryCfg config.TelemetryConfig) *http.Server {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/health", probe.HealthHandler(grpcCfg))
-	mux.HandleFunc("/ready", probe.ReadinessHandler(rabbitMqClient, telemetryCfg))
+	mux.HandleFunc("/healthz", probe.HealthHandler(grpcCfg))
+	mux.HandleFunc("/readyz", probe.ReadinessHandler(rabbitMqClient, telemetryCfg))
 
 	server := &http.Server{
 		Addr:              fmt.Sprintf("%s:%d", probeCfg.Address, probeCfg.Port),
