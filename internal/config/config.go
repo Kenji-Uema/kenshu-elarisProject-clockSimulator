@@ -6,6 +6,22 @@ import (
 	"github.com/caarlos0/env/v11"
 )
 
+type Secret string
+
+func (s Secret) String() string {
+	return "REDACTED"
+}
+
+type Configs struct {
+	AppConfig
+	ClockEmulatorConfig
+	GrpcConfig
+	ProbeConfig
+	RabbitMqConfig
+	DayChangeExchangeConfig
+	TelemetryConfig
+}
+
 type AppConfig struct {
 	ServiceName string `env:"SERVICE_NAME" required:"true"`
 	Version     string `env:"VERSION" required:"true"`
@@ -28,8 +44,8 @@ type ProbeConfig struct {
 }
 
 type RabbitMqConfig struct {
-	Username string `env:"RABBITMQ_USERNAME" required:"true"`
-	Password string `env:"RABBITMQ_PASSWORD" required:"true"`
+	Username Secret `env:"RABBITMQ_USERNAME" required:"true"`
+	Password Secret `env:"RABBITMQ_PASSWORD" required:"true"`
 	Host     string `env:"RABBITMQ_HOST" required:"true"`
 	Port     int    `env:"RABBITMQ_PORT" required:"true"`
 }
@@ -51,13 +67,13 @@ type TelemetryConfig struct {
 	OTLPInsecure   bool   `env:"OTEL_EXPORTER_OTLP_INSECURE" required:"true"`
 }
 
-func LoadConfig[C AppConfig | ClockEmulatorConfig | GrpcConfig |
-	ProbeConfig | RabbitMqConfig | DayChangeExchangeConfig | TelemetryConfig]() (C, error) {
-	var c C
-	if err := env.Parse(&c); err != nil {
-		slog.Error("parse env config", "error", err)
-		return c, err
+func LoadConfigs() (Configs, error) {
+	var cfg Configs
+	if err := env.Parse(&cfg); err != nil {
+		return cfg, err
 	}
 
-	return c, nil
+	slog.Info("config loaded", "config", cfg)
+
+	return cfg, nil
 }
