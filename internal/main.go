@@ -17,9 +17,9 @@ import (
 	"github.com/Kenji-Uema/clockEmulator/internal/transport"
 )
 
-func exitOnError(errMsg string, err error) {
+func exitOnError(ctx context.Context, errMsg string, err error) {
 	if err != nil {
-		slog.Error(errMsg, "error", err)
+		slog.ErrorContext(ctx, errMsg, "error", err)
 		os.Exit(1)
 	}
 }
@@ -29,46 +29,46 @@ func main() {
 	slog.SetDefault(log.NewLogger())
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 
-	slog.Info("Clock Emulation Starting")
+	slog.InfoContext(ctx, "Clock Emulation Starting")
 
 	appCfg, err := config.LoadConfig[config.AppConfig]()
-	exitOnError("app config load", err)
+	exitOnError(ctx, "app config load", err)
 	clockEmulationCfg, err := config.LoadConfig[config.ClockEmulatorConfig]()
-	exitOnError("clock emulator config load", err)
+	exitOnError(ctx, "clock emulator config load", err)
 	grpcCfg, err := config.LoadConfig[config.GrpcConfig]()
-	exitOnError("grpc config load", err)
+	exitOnError(ctx, "grpc config load", err)
 	probeCfg, err := config.LoadConfig[config.ProbeConfig]()
-	exitOnError("probe config load", err)
+	exitOnError(ctx, "probe config load", err)
 	rabbitMqCfg, err := config.LoadConfig[config.RabbitMqConfig]()
-	exitOnError("rabbitmq config load", err)
+	exitOnError(ctx, "rabbitmq config load", err)
 	dayChangeExchangeCfg, err := config.LoadConfig[config.DayChangeExchangeConfig]()
-	exitOnError("day change exchange config load", err)
+	exitOnError(ctx, "day change exchange config load", err)
 	telemetryCfg, err := config.LoadConfig[config.TelemetryConfig]()
-	exitOnError("telemetry config load", err)
+	exitOnError(ctx, "telemetry config load", err)
 
 	telemetryShutdown, err := telemetry.Init(ctx, telemetryCfg, appCfg)
-	exitOnError("telemetry init", err)
+	exitOnError(ctx, "telemetry init", err)
 	defer func() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := telemetryShutdown(shutdownCtx); err != nil {
-			slog.Error("telemetry shutdown", "error", err)
+			slog.ErrorContext(shutdownCtx, "telemetry shutdown", "error", err)
 		}
 	}()
 
 	rabbitMqClient, err := mq.NewRabbitMqConnection(rabbitMqCfg)
-	exitOnError("create rabbitmq connection", err)
+	exitOnError(ctx, "create rabbitmq connection", err)
 	defer func() {
 		if err := rabbitMqClient.Close(); err != nil {
-			slog.Error("close rabbitmq connection", "error", err)
+			slog.ErrorContext(ctx, "close rabbitmq connection", "error", err)
 		}
 	}()
 
 	emu, err := app.NewClockEmulator(clockEmulationCfg)
-	exitOnError("create clock emulator", err)
+	exitOnError(ctx, "create clock emulator", err)
 
 	grpcServer, lis, err := transport.StartGrpcServer(emu, grpcCfg)
-	exitOnError("start grpc server", err)
+	exitOnError(ctx, "start grpc server", err)
 	defer func() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -83,7 +83,7 @@ func main() {
 	defer transport.ShutDownHTTPServer(probeServer)
 
 	startupDuration := time.Since(startTime)
-	slog.Info("Clock Emulation Started", "start_up_duration_ms", startupDuration.Milliseconds())
+	slog.InfoContext(ctx, "Clock Emulation Started", "start_up_duration_ms", startupDuration.Milliseconds())
 	telemetry.StartupHistogram.Record(ctx, startupDuration.Milliseconds())
 
 	<-ctx.Done()

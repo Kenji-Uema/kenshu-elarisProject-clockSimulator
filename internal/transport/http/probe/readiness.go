@@ -14,12 +14,12 @@ import (
 func ReadinessHandler(rabbitMqClient *mq.RabbitMqConnection, telemetryCfg config.TelemetryConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !rabbitMqClient.IsConnectionOpen() {
-			slog.Error("rabbitmq connection is not open")
+			slog.ErrorContext(r.Context(), "rabbitmq connection is not open")
 			http.Error(w, "rabbitmq connection closed", http.StatusServiceUnavailable)
 			return
 		}
 		if err := checkOtelCollector(r.Context(), telemetryCfg); err != nil {
-			slog.Error("otel-collector check failed", err)
+			slog.ErrorContext(r.Context(), "otel-collector check failed", "error", err)
 			http.Error(w, "otel collector unreachable", http.StatusServiceUnavailable)
 			return
 		}
@@ -41,7 +41,7 @@ func checkOtelCollector(ctx context.Context, cfg config.TelemetryConfig) error {
 	defer func(Body io.ReadCloser) {
 		err := Body.Close()
 		if err != nil {
-			slog.Error("close response body", "error", err)
+			slog.ErrorContext(ctx, "close response body", "error", err)
 		}
 	}(resp.Body)
 

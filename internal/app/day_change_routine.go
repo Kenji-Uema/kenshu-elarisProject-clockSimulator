@@ -23,12 +23,12 @@ func StartDayChangeRoutine(ctx context.Context, emu *ClockEmulator, rabbitMqClie
 		eventEmitter := NewDayChangeEventEmitter(publisher)
 
 		if err != nil {
-			slog.Error("create publisher", "error", err)
+			slog.ErrorContext(ctx, "create publisher", "error", err)
 			return
 		}
 		defer func() {
 			if err := publisher.Close(); err != nil {
-				slog.Error("close publisher", "error", err)
+				slog.ErrorContext(ctx, "close publisher", "error", err)
 			}
 		}()
 

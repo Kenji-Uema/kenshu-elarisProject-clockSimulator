@@ -43,7 +43,7 @@ func (ee *DayChangeEventEmitter) Emit(ctx context.Context, in <-chan time.Time) 
 			}
 			mqMessage := dto.NewDateChangeDto(newDate)
 			if err := ee.publisher.Publish(ctx, mqMessage); err != nil {
-				slog.Error("publish day change", "error", err)
+				slog.ErrorContext(ctx, "publish day change", "error", err)
 				continue
 			}
 			ee.dayChangeCounter.Add(ctx, 1)

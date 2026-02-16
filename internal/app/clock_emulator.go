@@ -79,7 +79,7 @@ func (ce *ClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {
 
 			if !newDay.Equal(currentDay) {
 				currentDay = newDay
-				slog.Info("date has changed!", "date", currentDay)
+				slog.InfoContext(ctx, "date has changed!", "date", currentDay)
 				out <- currentDay
 			}
 		}

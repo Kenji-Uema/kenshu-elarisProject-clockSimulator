@@ -38,7 +38,7 @@ func checkGrpcNow(ctx context.Context, cfg config.GrpcConfig) error {
 	defer func(conn *grpc.ClientConn) {
 		err := conn.Close()
 		if err != nil {
-			slog.Error("close grpc connection", "error", err)
+			slog.ErrorContext(ctx, "close grpc connection", "error", err)
 		}
 	}(conn)
 
