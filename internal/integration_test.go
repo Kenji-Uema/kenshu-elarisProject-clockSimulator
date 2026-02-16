@@ -158,14 +158,36 @@ func startMain(t *testing.T, amqpURL string) (int, <-chan struct{}) {
 	t.Helper()
 
 	const port = 8080
+	uri, err := amqp.ParseURI(amqpURL)
+	if err != nil {
+		t.Fatalf("parse amqp uri: %v", err)
+	}
 
-	t.Setenv("RABBITMQ_URL", amqpURL)
+	t.Setenv("RABBITMQ_USERNAME", uri.Username)
+	t.Setenv("RABBITMQ_PASSWORD", uri.Password)
+	t.Setenv("RABBITMQ_HOST", uri.Host)
+	t.Setenv("RABBITMQ_PORT", strconv.Itoa(uri.Port))
+	t.Setenv("RABBITMQ_VHOST", uri.Vhost)
+	t.Setenv("GRPC_NETWORK", "tcp")
 	t.Setenv("GRPC_ADDRESS", "localhost")
 	t.Setenv("GRPC_PORT", strconv.Itoa(port))
+	t.Setenv("PROBE_HTTP_ADDRESS", "127.0.0.1")
+	t.Setenv("PROBE_HTTP_PORT", "18080")
 	t.Setenv("START_TIME", "2025-01-01T23:59:00Z")
 	t.Setenv("TIME_UNIT", "1")
+	t.Setenv("SERVICE_NAME", "clock-emulator")
+	t.Setenv("VERSION", "integration-test")
 	t.Setenv("DAY_CHANGE_EXCHANGE_NAME", "ex.dayChange")
 	t.Setenv("DAY_CHANGE_EXCHANGE_KIND", "direct")
+	t.Setenv("DAY_CHANGE_EXCHANGE_DURABLE", "true")
+	t.Setenv("DAY_CHANGE_EXCHANGE_AUTO_DELETE", "false")
+	t.Setenv("DAY_CHANGE_EXCHANGE_INTERNAL", "false")
+	t.Setenv("DAY_CHANGE_EXCHANGE_NO_WAIT", "false")
+	t.Setenv("DAY_CHANGE_EXCHANGE_CONFIRM_NOT_WAIT", "false")
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "127.0.0.1")
+	t.Setenv("OTEL_EXPORTER_OTLP_GRPC_PORT", "4317")
+	t.Setenv("OTEL_EXPORTER_OTLP_HEALTH_PORT", "13133")
+	t.Setenv("OTEL_EXPORTER_OTLP_INSECURE", "true")
 
 	done := make(chan struct{})
 	go func() {

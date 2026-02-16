@@ -20,38 +20,51 @@ All configuration is via environment variables.
 
 ### Core
 
-- `START_TIME` (default: `2025-01-01`) Date in `YYYY-MM-DD`.
-- `TIME_UNIT` (default: `1`) Allowed values: `1`, `5`, `10`, `30`.
+- `START_TIME` Date in `YYYY-MM-DD` or RFC3339.
+- `TIME_UNIT` Allowed values: `1`, `5`, `10`, `30`.
   - The value represents how many real minutes equal one simulated day.
   - `1` means 1 real minute equals 1 simulated day.
   - `5` means 5 real minutes equals 1 simulated day.
   - `10` means 10 real minutes equals 1 simulated day.
   - `30` means 30 real minutes equals 1 simulated day.
+- `SERVICE_NAME` Service name for telemetry resource attributes.
+- `VERSION` Service version for telemetry resource attributes.
 
 ### gRPC
 
-- `GRPC_NETWORK` (default: `tcp`)
-- `GRPC_ADDRESS` (default: `localhost`)
-- `GRPC_PORT` (default: `50051`)
+- `GRPC_NETWORK`
+- `GRPC_ADDRESS`
+- `GRPC_PORT`
 
 ### HTTP
 
-- `HTTP_ADDRESS` (default: `0.0.0.0`)
-- `HTTP_PORT` (default: `8080`)
+- `PROBE_HTTP_ADDRESS`
+- `PROBE_HTTP_PORT`
 
 ### RabbitMQ
 
-- `RABBITMQ_URL` (default: `amqp://guest:guest@localhost:32190`)
+- `RABBITMQ_USERNAME`
+- `RABBITMQ_PASSWORD`
+- `RABBITMQ_HOST`
+- `RABBITMQ_PORT`
+- `RABBITMQ_VHOST` (default: `/`)
 
 ### Day Change Exchange
 
-- `DAY_CHANGE_EXCHANGE_NAME` (default: `ex.dayChange`)
-- `DAY_CHANGE_EXCHANGE_KIND` (default: `direct`)
-- `DAY_CHANGE_EXCHANGE_DURABLE` (default: `true`)
-- `DAY_CHANGE_EXCHANGE_AUTO_DELETE` (default: `false`)
-- `DAY_CHANGE_EXCHANGE_INTERNAL` (default: `false`)
-- `DAY_CHANGE_EXCHANGE_NO_WAIT` (default: `false`)
-- `DAY_CHANGE_EXCHANGE_CONFIRM_NOT_WAIT` (default: `false`)
+- `DAY_CHANGE_EXCHANGE_NAME`
+- `DAY_CHANGE_EXCHANGE_KIND`
+- `DAY_CHANGE_EXCHANGE_DURABLE`
+- `DAY_CHANGE_EXCHANGE_AUTO_DELETE`
+- `DAY_CHANGE_EXCHANGE_INTERNAL`
+- `DAY_CHANGE_EXCHANGE_NO_WAIT`
+- `DAY_CHANGE_EXCHANGE_CONFIRM_NOT_WAIT`
+
+### OpenTelemetry
+
+- `OTEL_EXPORTER_OTLP_ENDPOINT`
+- `OTEL_EXPORTER_OTLP_GRPC_PORT`
+- `OTEL_EXPORTER_OTLP_HEALTH_PORT`
+- `OTEL_EXPORTER_OTLP_INSECURE`
 
 ## Build
 
@@ -62,9 +75,31 @@ make build
 ## Run
 
 ```
-RABBITMQ_URL=amqp://guest:guest@localhost:5672 \
+RABBITMQ_USERNAME=guest \
+RABBITMQ_PASSWORD=guest \
+RABBITMQ_HOST=localhost \
+RABBITMQ_PORT=5672 \
+RABBITMQ_VHOST=/ \
+DAY_CHANGE_EXCHANGE_NAME=ex.dayChange \
+DAY_CHANGE_EXCHANGE_KIND=direct \
+DAY_CHANGE_EXCHANGE_DURABLE=true \
+DAY_CHANGE_EXCHANGE_AUTO_DELETE=false \
+DAY_CHANGE_EXCHANGE_INTERNAL=false \
+DAY_CHANGE_EXCHANGE_NO_WAIT=false \
+DAY_CHANGE_EXCHANGE_CONFIRM_NOT_WAIT=false \
+OTEL_EXPORTER_OTLP_ENDPOINT=localhost \
+OTEL_EXPORTER_OTLP_GRPC_PORT=4317 \
+OTEL_EXPORTER_OTLP_HEALTH_PORT=13133 \
+OTEL_EXPORTER_OTLP_INSECURE=true \
+PROBE_HTTP_ADDRESS=0.0.0.0 \
+PROBE_HTTP_PORT=8080 \
+GRPC_NETWORK=tcp \
 GRPC_ADDRESS=0.0.0.0 \
 GRPC_PORT=50051 \
+SERVICE_NAME=clock-emulator \
+VERSION=dev \
+START_TIME=2025-01-01 \
+TIME_UNIT=1 \
 go run ./internal
 ```
 
@@ -75,15 +110,13 @@ The service exposes HTTP endpoints for Kubernetes probes:
 - `GET /healthz`: calls `ClockService.Now` over gRPC.
 - `GET /readyz`: checks RabbitMQ and the OTEL collector (if enabled).
 
-Defaults: `HTTP_ADDRESS=0.0.0.0`, `HTTP_PORT=8080`.
+Probe bind is configured via `PROBE_HTTP_ADDRESS` and `PROBE_HTTP_PORT`.
 
 ## Tests
 
 Unit and integration tests:
 
-```
-make test
-```
+`make test` is available in the `Makefile`.
 
 Run a single package:
 
@@ -135,7 +168,29 @@ Run container:
 
 ```
 docker run --rm \
-  -e RABBITMQ_URL=amqp://guest:guest@host.docker.internal:5672 \
+  -e RABBITMQ_USERNAME=guest \
+  -e RABBITMQ_PASSWORD=guest \
+  -e RABBITMQ_HOST=host.docker.internal \
+  -e RABBITMQ_PORT=5672 \
+  -e RABBITMQ_VHOST=/ \
+  -e DAY_CHANGE_EXCHANGE_NAME=ex.dayChange \
+  -e DAY_CHANGE_EXCHANGE_KIND=direct \
+  -e DAY_CHANGE_EXCHANGE_DURABLE=true \
+  -e DAY_CHANGE_EXCHANGE_AUTO_DELETE=false \
+  -e DAY_CHANGE_EXCHANGE_INTERNAL=false \
+  -e DAY_CHANGE_EXCHANGE_NO_WAIT=false \
+  -e DAY_CHANGE_EXCHANGE_CONFIRM_NOT_WAIT=false \
+  -e OTEL_EXPORTER_OTLP_ENDPOINT=host.docker.internal \
+  -e OTEL_EXPORTER_OTLP_GRPC_PORT=4317 \
+  -e OTEL_EXPORTER_OTLP_HEALTH_PORT=13133 \
+  -e OTEL_EXPORTER_OTLP_INSECURE=true \
+  -e PROBE_HTTP_ADDRESS=0.0.0.0 \
+  -e PROBE_HTTP_PORT=8080 \
+  -e GRPC_NETWORK=tcp \
+  -e START_TIME=2025-01-01 \
+  -e TIME_UNIT=1 \
+  -e SERVICE_NAME=clock-emulator \
+  -e VERSION=latest \
   -p 50051:50051 \
   clock-emulator
 ```

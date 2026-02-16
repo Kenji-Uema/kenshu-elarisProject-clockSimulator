@@ -83,7 +83,12 @@ func (ce *ClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {
 			if !newDay.Equal(currentDay) {
 				currentDay = newDay
 				slog.InfoContext(ctx, "date has changed", "date", currentDay)
-				out <- currentDay
+				select {
+				case out <- currentDay:
+				case <-ctx.Done():
+					slog.InfoContext(ctx, "day change routine stopped while publishing day change")
+					return
+				}
 			}
 		}
 	}

@@ -103,7 +103,7 @@ func TestClockEmulatorNow(t *testing.T) {
 		}
 
 		before := time.Since(startReal).Seconds()
-		got := clockEmu.Now()
+		got := clockEmu.Now(context.Background())
 		after := time.Since(startReal).Seconds()
 
 		minExpected := startSim.Add(time.Duration(before*clockEmu.scale) * time.Second)

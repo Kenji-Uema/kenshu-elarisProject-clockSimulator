@@ -6,10 +6,15 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/config"
 	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
 )
+
+const otelHealthTimeout = 2 * time.Second
+
+var otelHealthClient = &http.Client{Timeout: otelHealthTimeout}
 
 func ReadinessHandler(rabbitMqClient *mq.RabbitMqConnection, telemetryCfg config.TelemetryConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -34,7 +39,7 @@ func checkOtelCollector(ctx context.Context, cfg config.TelemetryConfig) error {
 		return err
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := otelHealthClient.Do(req)
 	if err != nil {
 		return err
 	}

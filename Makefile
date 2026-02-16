@@ -1,6 +1,9 @@
 build: generate
 	go build .
 
+test:
+	GOCACHE=$(PWD)/.gocache GOMODCACHE=$(PWD)/.gomodcache go test ./...
+
 generate:
 	npx buf generate
 

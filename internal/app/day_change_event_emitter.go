@@ -11,7 +11,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 )
 
-var tracer = otel.Tracer("clockEmulator")
+var emitterTracer = otel.Tracer("clock-emulator/day-change-emitter")
 
 type DayChangeEventEmitter struct {
 	publisher        port.MqPublisher[dto.DateChangeDto]
@@ -40,18 +40,18 @@ func (ee *DayChangeEventEmitter) Emit(ctx context.Context, in <-chan time.Time) 
 		case <-ctx.Done():
 			return
 		case newDate, ok := <-in:
-			spanCtx, span := tracer.Start(ctx, "publish day change")
-
 			if !ok {
 				return
 			}
+			spanCtx, span := emitterTracer.Start(ctx, "publish day change")
+
 			mqMessage := dto.NewDateChangeDto(newDate)
 			if err := ee.publisher.Publish(spanCtx, mqMessage); err != nil {
-				slog.ErrorContext(ctx, "publish day change", "error", err)
+				slog.ErrorContext(spanCtx, "publish day change", "error", err)
+				span.End()
 				continue
 			}
 			ee.dayChangeCounter.Add(spanCtx, 1)
-
 			span.End()
 		}
 	}

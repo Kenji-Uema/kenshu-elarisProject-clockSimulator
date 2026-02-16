@@ -75,6 +75,10 @@ func (p *rabbitMqPublisher[T]) Close() error {
 }
 
 func recordMqMetrics[T dto.RabbitMqMessage](ctx context.Context, exchange port.MqExchange[T], status string, duration time.Duration) {
+	if telemetry.MqPublishCounter == nil || telemetry.MqPublishDurationHist == nil {
+		return
+	}
+
 	attrs := []attribute.KeyValue{
 		attribute.String("exchange", fmt.Sprintf("%T", exchange)),
 		attribute.String("status", status),

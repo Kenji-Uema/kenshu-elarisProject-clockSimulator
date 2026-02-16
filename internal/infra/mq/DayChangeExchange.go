@@ -26,14 +26,7 @@ func (ex *DayChangeExchange) Declare(channel *amqp.Channel) error {
 }
 
 func (ex *DayChangeExchange) Publish(ctx context.Context, channel *amqp.Channel, message dto.DateChangeDto) error {
-	headers := amqp.Table{}
-	if sc := trace.SpanContextFromContext(ctx); sc.HasTraceID() {
-		carrier := propagation.MapCarrier{}
-		otel.GetTextMapPropagator().Inject(ctx, carrier)
-		for k, v := range carrier {
-			headers[k] = v
-		}
-	}
+	headers := buildPropagationHeaders(ctx)
 
 	return channel.PublishWithContext(ctx,
 		ex.cfg.Name,
@@ -47,4 +40,17 @@ func (ex *DayChangeExchange) Publish(ctx context.Context, channel *amqp.Channel,
 			Timestamp:    time.Now(),
 		},
 	)
+}
+
+func buildPropagationHeaders(ctx context.Context) amqp.Table {
+	headers := amqp.Table{}
+	if sc := trace.SpanContextFromContext(ctx); sc.HasTraceID() {
+		carrier := propagation.MapCarrier{}
+		otel.GetTextMapPropagator().Inject(ctx, carrier)
+		for k, v := range carrier {
+			headers[k] = v
+		}
+	}
+
+	return headers
 }
