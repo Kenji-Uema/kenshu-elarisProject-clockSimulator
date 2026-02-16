@@ -20,8 +20,8 @@ func NewClockService(emu *app.ClockEmulator) *Service {
 	}
 }
 
-func (s *Service) Now(context.Context, *emptypb.Empty) (*clockEmuProto.NowResponse, error) {
+func (s *Service) Now(ctx context.Context, _ *emptypb.Empty) (*clockEmuProto.NowResponse, error) {
 	return &clockEmuProto.NowResponse{
-		Time: timestamppb.New(s.emu.Now()),
+		Time: timestamppb.New(s.emu.Now(ctx)),
 	}, nil
 }
