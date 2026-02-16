@@ -53,17 +53,19 @@ func NewClockEmulator(cfg config.ClockEmulatorConfig) (*ClockEmulator, error) {
 	}, nil
 }
 
-func (ce *ClockEmulator) Now() time.Time {
+func (ce *ClockEmulator) Now(ctx context.Context) time.Time {
 	realElapsed := time.Since(ce.startReal).Seconds()
 	simElapsed := realElapsed * ce.scale
 
 	now := ce.startSim.Add(time.Duration(simElapsed) * time.Second)
 
+	slog.DebugContext(ctx, "clock_emulator.Now", "realElapsed", realElapsed, "simElapsed", simElapsed, "now", now)
+
 	return now
 }
 
 func (ce *ClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {
-	now := ce.Now()
+	now := ce.Now(ctx)
 	currentDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 
 	ticker := time.NewTicker(time.Duration(float64(time.Minute) / ce.scale))
@@ -72,14 +74,15 @@ func (ce *ClockEmulator) DayChange(ctx context.Context, out chan<- time.Time) {
 	for {
 		select {
 		case <-ctx.Done():
+			slog.InfoContext(ctx, "day change routine stopped")
 			return
 		case <-ticker.C:
-			now = ce.Now()
+			now = ce.Now(ctx)
 			newDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 
 			if !newDay.Equal(currentDay) {
 				currentDay = newDay
-				slog.InfoContext(ctx, "date has changed!", "date", currentDay)
+				slog.InfoContext(ctx, "date has changed", "date", currentDay)
 				out <- currentDay
 			}
 		}

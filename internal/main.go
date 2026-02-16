@@ -26,13 +26,13 @@ func exitOnError(ctx context.Context, errMsg string, err error) {
 
 func main() {
 	startTime := time.Now()
-	slog.SetDefault(log.NewLogger())
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-
-	slog.InfoContext(ctx, "Clock Emulation Starting")
 
 	configs, err := config.LoadConfigs()
 	exitOnError(ctx, "load configs", err)
+
+	slog.SetDefault(log.NewLogger(configs.LogConfig))
+	slog.InfoContext(ctx, "Clock Emulation Starting")
 
 	telemetryShutdown, err := telemetry.Init(ctx, configs.TelemetryConfig, configs.AppConfig)
 	exitOnError(ctx, "telemetry init", err)
