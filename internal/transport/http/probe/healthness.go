@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/config"
-	"github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/clock/pb/clockEmu"
+	clockProto "github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/clock"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -42,7 +42,7 @@ func checkGrpcNow(ctx context.Context, cfg config.GrpcConfig) error {
 		}
 	}(conn)
 
-	client := clockEmuProto.NewClockServiceClient(conn)
+	client := clockProto.NewClockServiceClient(conn)
 	_, err = client.Now(ctx, &emptypb.Empty{})
 	return err
 }

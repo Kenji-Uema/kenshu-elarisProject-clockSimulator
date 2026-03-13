@@ -3,16 +3,12 @@ package port
 import (
 	"context"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
-	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/Kenji-Uema/clockEmulator/internal/config"
+	"google.golang.org/protobuf/proto"
 )
 
-type MqPublisher[T dto.RabbitMqMessage] interface {
-	Publish(ctx context.Context, message T) error
-	Close() error
-}
-
-type MqExchange[T dto.RabbitMqMessage] interface {
-	Declare(channel *amqp.Channel) error
-	Publish(ctx context.Context, channel *amqp.Channel, message T) error
+type MqProducer interface {
+	DeclareExchange(config config.ExchangeConfig) error
+	Publish(ctx context.Context, message proto.Message, routingKey string) error
+	CloseChannel() error
 }

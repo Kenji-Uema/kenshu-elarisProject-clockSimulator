@@ -1,6 +1,7 @@
 package mq
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -23,11 +24,13 @@ type RabbitMqConnection struct {
 	closed bool
 }
 
-func NewRabbitMqConnection(cfg config.RabbitMqConfig) (*RabbitMqConnection, error) {
+func NewRabbitMqConnection(ctx context.Context, cfg config.RabbitMqConfig) (*RabbitMqConnection, error) {
 	c := &RabbitMqConnection{cfg: cfg}
 	if err := c.reconnectLocked(); err != nil {
 		return nil, err
 	}
+
+	slog.InfoContext(ctx, "rabbitmq connection established")
 
 	return c, nil
 }
@@ -53,24 +56,6 @@ func (c *RabbitMqConnection) Close() error {
 	}
 
 	return c.conn.Close()
-}
-
-func (c *RabbitMqConnection) Channel() (*amqp.Channel, error) {
-	conn, err := c.openConnection()
-	if err != nil {
-		return nil, err
-	}
-
-	ch, err := conn.Channel()
-	if err != nil && conn.IsClosed() {
-		conn, openErr := c.openConnection()
-		if openErr != nil {
-			return nil, openErr
-		}
-		return conn.Channel()
-	}
-
-	return ch, err
 }
 
 func (c *RabbitMqConnection) openConnection() (*amqp.Connection, error) {
@@ -103,6 +88,7 @@ func (c *RabbitMqConnection) reconnectLocked() error {
 		Password: string(c.cfg.Password),
 		Host:     c.cfg.Host,
 		Port:     c.cfg.Port,
+		Vhost:    c.cfg.VHost,
 	}
 
 	var lastErr error

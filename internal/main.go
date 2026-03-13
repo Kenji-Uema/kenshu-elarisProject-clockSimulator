@@ -44,7 +44,7 @@ func main() {
 		}
 	}()
 
-	rabbitMqClient, err := mq.NewRabbitMqConnection(configs.RabbitMqConfig)
+	rabbitMqClient, err := mq.NewRabbitMqConnection(ctx, configs.RabbitMqConfig)
 	exitOnError(ctx, "create rabbitmq connection", err)
 	defer func() {
 		if err := rabbitMqClient.Close(); err != nil {
@@ -65,7 +65,7 @@ func main() {
 		_ = lis.Close()
 	}()
 
-	app.StartDayChangeRoutine(ctx, emu, rabbitMqClient, configs.DayChangeExchangeConfig)
+	app.StartDayChangeRoutine(ctx, emu, rabbitMqClient, configs.TimeEventExchangeConfig)
 
 	probeServer := transport.StartHTTPServer(rabbitMqClient, configs.ProbeConfig, configs.GrpcConfig, configs.TelemetryConfig)
 	defer transport.ShutDownHTTPServer(probeServer)

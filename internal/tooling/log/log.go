@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"os"
-	"runtime"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/config"
 	"go.opentelemetry.io/otel/trace"
@@ -19,12 +18,6 @@ func (h *TraceHandler) Enabled(ctx context.Context, level slog.Level) bool {
 }
 
 func (h *TraceHandler) Handle(ctx context.Context, r slog.Record) error {
-	if r.PC != 0 {
-		frames := runtime.CallersFrames([]uintptr{r.PC})
-		frame, _ := frames.Next()
-		r.AddAttrs(slog.String("func", frame.Function))
-	}
-
 	sc := trace.SpanFromContext(ctx).SpanContext()
 	if sc.IsValid() {
 		r.AddAttrs(

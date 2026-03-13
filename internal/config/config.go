@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"log/slog"
 
 	"github.com/caarlos0/env/v11"
@@ -18,7 +19,8 @@ type Configs struct {
 	GrpcConfig
 	ProbeConfig
 	RabbitMqConfig
-	DayChangeExchangeConfig
+	TimeEventExchangeConfig
+	LegacyDayChangeExchangeConfig
 	TelemetryConfig
 	LogConfig
 }
@@ -49,16 +51,26 @@ type RabbitMqConfig struct {
 	Password Secret `env:"RABBITMQ_PASSWORD,required"`
 	Host     string `env:"RABBITMQ_HOST,required"`
 	Port     int    `env:"RABBITMQ_PORT,required"`
+	VHost    string `env:"RABBITMQ_VHOST" envDefault:"/"`
 }
 
-type DayChangeExchangeConfig struct {
-	Name           string `env:"DAY_CHANGE_EXCHANGE_NAME,required"`
-	Kind           string `env:"DAY_CHANGE_EXCHANGE_KIND,required"`
-	Durable        bool   `env:"DAY_CHANGE_EXCHANGE_DURABLE,required"`
-	AutoDelete     bool   `env:"DAY_CHANGE_EXCHANGE_AUTO_DELETE,required"`
-	Internal       bool   `env:"DAY_CHANGE_EXCHANGE_INTERNAL,required"`
-	NoWait         bool   `env:"DAY_CHANGE_EXCHANGE_NO_WAIT,required"`
-	ConfirmNotWait bool   `env:"DAY_CHANGE_EXCHANGE_CONFIRM_NOT_WAIT,required"`
+type TimeEventExchangeConfig struct {
+	Name       string `env:"TIME_EVENT_EXCHANGE_NAME"`
+	Kind       string `env:"TIME_EVENT_EXCHANGE_KIND"`
+	Durable    bool   `env:"TIME_EVENT_EXCHANGE_DURABLE"`
+	AutoDelete bool   `env:"TIME_EVENT_EXCHANGE_AUTO_DELETE"`
+	Internal   bool   `env:"TIME_EVENT_EXCHANGE_INTERNAL"`
+	NoWait     bool   `env:"TIME_EVENT_EXCHANGE_NO_WAIT"`
+}
+
+type LegacyDayChangeExchangeConfig struct {
+	Name           string `env:"DAY_CHANGE_EXCHANGE_NAME"`
+	Kind           string `env:"DAY_CHANGE_EXCHANGE_KIND"`
+	Durable        bool   `env:"DAY_CHANGE_EXCHANGE_DURABLE"`
+	AutoDelete     bool   `env:"DAY_CHANGE_EXCHANGE_AUTO_DELETE"`
+	Internal       bool   `env:"DAY_CHANGE_EXCHANGE_INTERNAL"`
+	NoWait         bool   `env:"DAY_CHANGE_EXCHANGE_NO_WAIT"`
+	ConfirmNotWait bool   `env:"DAY_CHANGE_EXCHANGE_CONFIRM_NOT_WAIT"`
 }
 
 type TelemetryConfig struct {
@@ -76,6 +88,19 @@ func LoadConfigs() (Configs, error) {
 	var cfg Configs
 	if err := env.Parse(&cfg); err != nil {
 		return cfg, err
+	}
+	if cfg.TimeEventExchangeConfig.Name == "" {
+		cfg.TimeEventExchangeConfig = TimeEventExchangeConfig{
+			Name:       cfg.LegacyDayChangeExchangeConfig.Name,
+			Kind:       cfg.LegacyDayChangeExchangeConfig.Kind,
+			Durable:    cfg.LegacyDayChangeExchangeConfig.Durable,
+			AutoDelete: cfg.LegacyDayChangeExchangeConfig.AutoDelete,
+			Internal:   cfg.LegacyDayChangeExchangeConfig.Internal,
+			NoWait:     cfg.LegacyDayChangeExchangeConfig.NoWait,
+		}
+	}
+	if cfg.TimeEventExchangeConfig.Name == "" || cfg.TimeEventExchangeConfig.Kind == "" {
+		return cfg, fmt.Errorf("missing TIME_EVENT_EXCHANGE_* config (or legacy DAY_CHANGE_EXCHANGE_* fallback)")
 	}
 
 	slog.Info("config loaded", "config", cfg)

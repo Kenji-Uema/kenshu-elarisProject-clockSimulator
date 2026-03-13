@@ -4,13 +4,13 @@ import (
 	"context"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/app"
-	"github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/clock/pb/clockEmu"
+	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type Service struct {
-	clockEmuProto.ClockServiceServer
+	ClockServiceServer
 	emu *app.ClockEmulator
 }
 
@@ -20,8 +20,8 @@ func NewClockService(emu *app.ClockEmulator) *Service {
 	}
 }
 
-func (s *Service) Now(ctx context.Context, _ *emptypb.Empty) (*clockEmuProto.NowResponse, error) {
-	return &clockEmuProto.NowResponse{
+func (s *Service) Now(ctx context.Context, _ *emptypb.Empty) (*dto.TimeEvent, error) {
+	return &dto.TimeEvent{
 		Time: timestamppb.New(s.emu.Now(ctx)),
 	}, nil
 }

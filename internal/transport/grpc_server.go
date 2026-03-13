@@ -9,7 +9,6 @@ import (
 	"github.com/Kenji-Uema/clockEmulator/internal/app"
 	"github.com/Kenji-Uema/clockEmulator/internal/config"
 	"github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/clock"
-	"github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/clock/pb/clockEmu"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 )
@@ -18,7 +17,7 @@ func StartGrpcServer(emu *app.ClockEmulator, cfg config.GrpcConfig) (*grpc.Serve
 	grpcServer := grpc.NewServer(
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 	)
-	clockEmuProto.RegisterClockServiceServer(grpcServer, clock.NewClockService(emu))
+	clock.RegisterClockServiceServer(grpcServer, clock.NewClockService(emu))
 
 	lis, err := net.Listen(cfg.Network, fmt.Sprintf("%s:%d", cfg.Address, cfg.Port))
 	if err != nil {

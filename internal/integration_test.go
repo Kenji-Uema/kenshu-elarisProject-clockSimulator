@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"strconv"
@@ -10,12 +9,13 @@ import (
 	"time"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
-	"github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/clock/pb/clockEmu"
+	clockProto "github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/clock"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/testcontainers/testcontainers-go/modules/rabbitmq"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
@@ -50,7 +50,7 @@ func TestMain_Integration(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = conn.Close() })
 
-	client := clockEmuProto.NewClockServiceClient(conn)
+	client := clockProto.NewClockServiceClient(conn)
 	callCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	t.Cleanup(cancel)
 
@@ -124,7 +124,7 @@ func setupDayChangeConsumer(t *testing.T, amqpURL string) (*amqp.Connection, *am
 		t.Fatalf("declare queue: %v", err)
 	}
 
-	if err := ch.QueueBind(queue.Name, "", "ex.dayChange", false, nil); err != nil {
+	if err := ch.QueueBind(queue.Name, "time.event.day", "ex.dayChange", false, nil); err != nil {
 		_ = ch.Close()
 		_ = conn.Close()
 		t.Fatalf("bind queue: %v", err)
@@ -143,12 +143,15 @@ func waitForDayChange(ch *amqp.Channel, queueName string, expectedDate string) e
 	if len(msg.Body) == 0 {
 		return fmt.Errorf("empty message body")
 	}
-	var payload dto.DateChangeBody
-	if err := json.Unmarshal(msg.Body, &payload); err != nil {
+	var payload dto.TimeEvent
+	if err := protojson.Unmarshal(msg.Body, &payload); err != nil {
 		return fmt.Errorf("unmarshal message: %w", err)
 	}
-	if payload.NewDate != expectedDate {
-		return fmt.Errorf("unexpected new_date: %s", payload.NewDate)
+	if payload.GetTime() == nil {
+		return fmt.Errorf("message time is nil")
+	}
+	if payload.GetTime().AsTime().UTC().Format("2006-01-02") != expectedDate {
+		return fmt.Errorf("unexpected day: %s", payload.GetTime().AsTime().UTC().Format("2006-01-02"))
 	}
 	return nil
 

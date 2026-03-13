@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Kenji-Uema/clockEmulator/internal/config"
+	"github.com/Kenji-Uema/clockEmulator/internal/domain"
 )
 
 func FuzzTimeUnitToScale(f *testing.F) {
@@ -132,19 +133,54 @@ func TestClockEmulatorDayChange(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	out := make(chan time.Time, 1)
-	go ce.DayChange(ctx, out)
+	out := make(chan domain.TimeEvent, 2)
+	go ce.TimeEvent(ctx, out)
 
-	day := <-out
+	var day domain.TimeEvent
+	for i := 0; i < 2; i++ {
+		event := <-out
+		if event.EventType == "day" {
+			day = event
+			break
+		}
+	}
 	cancel()
 	expected := time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC)
-	if !day.Equal(expected) {
-		t.Fatalf("Emit emitted %v, expected %v", day, expected)
+	if day.EventType != "day" || !day.Time.Equal(expected) {
+		t.Fatalf("Emit emitted %v, expected day event at %v", day, expected)
 	}
 
 	printTestResults(
 		map[string]any{"startReal": startReal, "startSim": startSim, "scale": scale},
 		map[string]any{"get": day, "got": expected})
+}
+
+func TestClockEmulatorHourChange(t *testing.T) {
+	startReal := time.Now()
+	startSim := time.Date(2024, 1, 1, 0, 59, 50, 0, time.UTC)
+	scale := 3600.0
+	ce := &ClockEmulator{
+		startReal: startReal,
+		startSim:  startSim,
+		scale:     scale,
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	out := make(chan domain.TimeEvent, 1)
+	go ce.TimeEvent(ctx, out)
+
+	hour := <-out
+	cancel()
+	expected := time.Date(2024, 1, 1, 1, 0, 0, 0, time.UTC)
+	if hour.EventType != "hour" || !hour.Time.Equal(expected) {
+		t.Fatalf("Emit emitted %v, expected hour event at %v", hour, expected)
+	}
+
+	printTestResults(
+		map[string]any{"startReal": startReal, "startSim": startSim, "scale": scale},
+		map[string]any{"get": hour, "got": expected})
 }
 
 func printTestResults(setup map[string]any, results map[string]any) {
