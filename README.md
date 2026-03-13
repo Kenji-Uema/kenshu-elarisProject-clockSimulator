@@ -1,4 +1,4 @@
-# clockEmulator
+# clockSimulator
 
 A small gRPC service that emulates time progression and publishes day-change events to RabbitMQ.
 

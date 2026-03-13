@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
-	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
+	"github.com/Kenji-Uema/clockSimulator/internal/config"
+	"github.com/Kenji-Uema/clockSimulator/internal/infra/mq"
 )
 
 const otelHealthTimeout = 2 * time.Second

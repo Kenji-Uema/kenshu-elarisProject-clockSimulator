@@ -1,6 +1,0 @@
-### Clock gateway (HTTP)
-GET http://localhost:8080/v1/clock
-
-### Clock gRPC (JetBrains HTTP Client)
-GRPC localhost:50051/clockEmulator.ClockService/Now
-Content-Type: application/grpc

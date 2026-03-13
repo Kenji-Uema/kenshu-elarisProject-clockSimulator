@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
-	"github.com/Kenji-Uema/clockEmulator/internal/domain"
+	"github.com/Kenji-Uema/clockSimulator/internal/config"
+	"github.com/Kenji-Uema/clockSimulator/internal/domain"
 )
 
 func FuzzTimeUnitToScale(f *testing.F) {
@@ -46,7 +46,7 @@ func FuzzTimeUnitToScale(f *testing.F) {
 }
 
 func TestNewClockEmulator(t *testing.T) {
-	t.Run("valid config, should return clockEmulator", func(t *testing.T) {
+	t.Run("valid config, should return clockSimulator", func(t *testing.T) {
 		const startTime = "2025-01-01"
 		const timeUnit = 1
 
@@ -58,7 +58,7 @@ func TestNewClockEmulator(t *testing.T) {
 			t.Fatal("NewClockEmulator() should not return error when config is valid", err)
 		}
 
-		printTestResults(map[string]any{"startTime": startTime, "timeUnit": timeUnit}, map[string]any{"clockEmulator": *ce})
+		printTestResults(map[string]any{"startTime": startTime, "timeUnit": timeUnit}, map[string]any{"clockSimulator": *ce})
 	})
 
 	t.Run("invalid time unit, should return error", func(t *testing.T) {
@@ -93,7 +93,7 @@ func TestNewClockEmulator(t *testing.T) {
 }
 
 func TestClockEmulatorNow(t *testing.T) {
-	t.Run("clockEmulator.Now() should return the current emulated time", func(t *testing.T) {
+	t.Run("clockSimulator.Now() should return the current emulated time", func(t *testing.T) {
 		startReal := time.Now().Add(-200 * time.Millisecond)
 		startSim := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 		scale := 60.0

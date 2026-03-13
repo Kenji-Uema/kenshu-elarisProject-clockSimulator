@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
-	"github.com/Kenji-Uema/clockEmulator/internal/domain"
-	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
+	"github.com/Kenji-Uema/clockSimulator/internal/config"
+	"github.com/Kenji-Uema/clockSimulator/internal/domain"
+	"github.com/Kenji-Uema/clockSimulator/internal/domain/dto"
 	"google.golang.org/protobuf/proto"
 )
 

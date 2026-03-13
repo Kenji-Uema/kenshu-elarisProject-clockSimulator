@@ -1,4 +1,4 @@
-module github.com/Kenji-Uema/clockEmulator
+module github.com/Kenji-Uema/clockSimulator
 
 go 1.25.6
 

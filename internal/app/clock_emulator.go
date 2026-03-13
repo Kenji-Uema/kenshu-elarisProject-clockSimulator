@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
-	"github.com/Kenji-Uema/clockEmulator/internal/domain"
+	"github.com/Kenji-Uema/clockSimulator/internal/config"
+	"github.com/Kenji-Uema/clockSimulator/internal/domain"
 )
 
 const minutesInADay = 24 * 60

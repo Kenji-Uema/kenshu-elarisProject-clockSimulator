@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
-	clockProto "github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/clock"
+	"github.com/Kenji-Uema/clockSimulator/internal/domain/dto"
+	clockProto "github.com/Kenji-Uema/clockSimulator/internal/transport/grpc/clock"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/testcontainers/testcontainers-go/modules/rabbitmq"
 	"google.golang.org/grpc"

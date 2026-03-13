@@ -8,7 +8,7 @@ package clock
 
 import (
 	context "context"
-	dto "github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
+	dto "github.com/Kenji-Uema/clockSimulator/internal/domain/dto"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"

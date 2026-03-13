@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
+	"github.com/Kenji-Uema/clockSimulator/internal/config"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/rabbitmq"
 )

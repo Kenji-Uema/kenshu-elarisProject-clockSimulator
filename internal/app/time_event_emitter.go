@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/domain"
-	"github.com/Kenji-Uema/clockEmulator/internal/domain/dto"
-	"github.com/Kenji-Uema/clockEmulator/internal/port"
+	"github.com/Kenji-Uema/clockSimulator/internal/domain"
+	"github.com/Kenji-Uema/clockSimulator/internal/domain/dto"
+	"github.com/Kenji-Uema/clockSimulator/internal/port"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/metric"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -21,7 +21,7 @@ type TimeEventEmitter struct {
 }
 
 func NewTimeEventEmitter(producer port.MqProducer) *TimeEventEmitter {
-	meter := otel.Meter("clockEmulator")
+	meter := otel.Meter("clockSimulator")
 	counter, err := meter.Int64Counter(
 		"clock_emulator.time_event",
 		metric.WithDescription("Number of time events published."),

@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
-	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
-	"github.com/Kenji-Uema/clockEmulator/internal/transport/http/probe"
+	"github.com/Kenji-Uema/clockSimulator/internal/config"
+	"github.com/Kenji-Uema/clockSimulator/internal/infra/mq"
+	"github.com/Kenji-Uema/clockSimulator/internal/transport/http/probe"
 )
 
 func StartHTTPServer(rabbitMqClient *mq.RabbitMqConnection, probeCfg config.ProbeConfig, grpcCfg config.GrpcConfig, telemetryCfg config.TelemetryConfig) *http.Server {

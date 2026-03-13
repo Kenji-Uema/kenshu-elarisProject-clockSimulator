@@ -4,9 +4,9 @@ plugins:
     out: .
     opt:
       - paths=import
-      - module=github.com/Kenji-Uema/clockEmulator
+      - module=github.com/Kenji-Uema/clockSimulator
   - local: protoc-gen-go-grpc
     out: .
     opt:
       - paths=import
-      - module=github.com/Kenji-Uema/clockEmulator
+      - module=github.com/Kenji-Uema/clockSimulator

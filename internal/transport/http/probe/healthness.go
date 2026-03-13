@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
-	clockProto "github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/clock"
+	"github.com/Kenji-Uema/clockSimulator/internal/config"
+	clockProto "github.com/Kenji-Uema/clockSimulator/internal/transport/grpc/clock"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/protobuf/types/known/emptypb"

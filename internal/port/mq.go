@@ -3,7 +3,7 @@ package port
 import (
 	"context"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
+	"github.com/Kenji-Uema/clockSimulator/internal/config"
 	"google.golang.org/protobuf/proto"
 )
 

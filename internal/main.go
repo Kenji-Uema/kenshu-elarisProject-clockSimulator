@@ -9,12 +9,12 @@ import (
 
 	"log/slog"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/app"
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
-	"github.com/Kenji-Uema/clockEmulator/internal/infra/mq"
-	"github.com/Kenji-Uema/clockEmulator/internal/tooling/log"
-	"github.com/Kenji-Uema/clockEmulator/internal/tooling/telemetry"
-	"github.com/Kenji-Uema/clockEmulator/internal/transport"
+	"github.com/Kenji-Uema/clockSimulator/internal/app"
+	"github.com/Kenji-Uema/clockSimulator/internal/config"
+	"github.com/Kenji-Uema/clockSimulator/internal/infra/mq"
+	"github.com/Kenji-Uema/clockSimulator/internal/tooling/log"
+	"github.com/Kenji-Uema/clockSimulator/internal/tooling/telemetry"
+	"github.com/Kenji-Uema/clockSimulator/internal/transport"
 )
 
 func exitOnError(ctx context.Context, errMsg string, err error) {

@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"net"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/app"
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
-	"github.com/Kenji-Uema/clockEmulator/internal/transport/grpc/clock"
+	"github.com/Kenji-Uema/clockSimulator/internal/app"
+	"github.com/Kenji-Uema/clockSimulator/internal/config"
+	"github.com/Kenji-Uema/clockSimulator/internal/transport/grpc/clock"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 )

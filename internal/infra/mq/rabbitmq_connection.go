@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/config"
+	"github.com/Kenji-Uema/clockSimulator/internal/config"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 

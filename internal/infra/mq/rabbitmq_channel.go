@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/Kenji-Uema/clockEmulator/internal/domain/errors/mqErrors"
+	"github.com/Kenji-Uema/clockSimulator/internal/domain/errors/mqErrors"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
