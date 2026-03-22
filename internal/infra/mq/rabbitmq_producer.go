@@ -13,7 +13,6 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -53,7 +52,7 @@ func (p *rabbitmqProducer) DeclareExchange(config config.ExchangeConfig) error {
 
 	if err := p.channel.ExchangeDeclare(p.exchangeName, p.exchangeKind,
 		config.Durable, config.AutoDelete, config.Internal,
-		config.NoWait, config.Args); err != nil {
+		config.NoWait, nil); err != nil {
 
 		return fmt.Errorf("declare exchange %q: %w", config.Name, err)
 	}
@@ -68,7 +67,7 @@ func (p *rabbitmqProducer) Publish(ctx context.Context, message proto.Message, r
 		}
 	}
 
-	payload, err := protojson.Marshal(message)
+	payload, err := proto.Marshal(message)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to marshal message", "error", err)
 		return &mqErrors.UnexpectedErr{Msg: "failed to marshal message", Err: err}
@@ -90,7 +89,7 @@ func (p *rabbitmqProducer) Publish(ctx context.Context, message proto.Message, r
 		p.publishConfig.Mandatory,
 		p.publishConfig.Immediate,
 		amqp.Publishing{
-			ContentType:  "application/json",
+			ContentType:  "application/protobuf",
 			Body:         payload,
 			DeliveryMode: amqp.Persistent,
 			Headers:      headers,

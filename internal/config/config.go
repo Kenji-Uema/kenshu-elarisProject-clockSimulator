@@ -20,7 +20,6 @@ type Configs struct {
 	ProbeConfig
 	RabbitMqConfig
 	TimeEventExchangeConfig
-	LegacyDayChangeExchangeConfig
 	TelemetryConfig
 	LogConfig
 }
@@ -50,27 +49,17 @@ type RabbitMqConfig struct {
 	Username Secret `env:"RABBITMQ_USERNAME,required"`
 	Password Secret `env:"RABBITMQ_PASSWORD,required"`
 	Host     string `env:"RABBITMQ_HOST,required"`
-	Port     int    `env:"RABBITMQ_PORT,required"`
+	Port     int    `env:"RABBITMQ_PORT" envDefault:"5672"`
 	VHost    string `env:"RABBITMQ_VHOST" envDefault:"/"`
 }
 
 type TimeEventExchangeConfig struct {
 	Name       string `env:"TIME_EVENT_EXCHANGE_NAME"`
-	Kind       string `env:"TIME_EVENT_EXCHANGE_KIND"`
-	Durable    bool   `env:"TIME_EVENT_EXCHANGE_DURABLE"`
-	AutoDelete bool   `env:"TIME_EVENT_EXCHANGE_AUTO_DELETE"`
-	Internal   bool   `env:"TIME_EVENT_EXCHANGE_INTERNAL"`
-	NoWait     bool   `env:"TIME_EVENT_EXCHANGE_NO_WAIT"`
-}
-
-type LegacyDayChangeExchangeConfig struct {
-	Name           string `env:"DAY_CHANGE_EXCHANGE_NAME"`
-	Kind           string `env:"DAY_CHANGE_EXCHANGE_KIND"`
-	Durable        bool   `env:"DAY_CHANGE_EXCHANGE_DURABLE"`
-	AutoDelete     bool   `env:"DAY_CHANGE_EXCHANGE_AUTO_DELETE"`
-	Internal       bool   `env:"DAY_CHANGE_EXCHANGE_INTERNAL"`
-	NoWait         bool   `env:"DAY_CHANGE_EXCHANGE_NO_WAIT"`
-	ConfirmNotWait bool   `env:"DAY_CHANGE_EXCHANGE_CONFIRM_NOT_WAIT"`
+	Kind       string `env:"TIME_EVENT_EXCHANGE_KIND" envDefault:"direct"`
+	Durable    bool   `env:"TIME_EVENT_EXCHANGE_DURABLE" envDefault:"true"`
+	AutoDelete bool   `env:"TIME_EVENT_EXCHANGE_AUTO_DELETE" envDefault:"false"`
+	Internal   bool   `env:"TIME_EVENT_EXCHANGE_INTERNAL" envDefault:"false"`
+	NoWait     bool   `env:"TIME_EVENT_EXCHANGE_NO_WAIT" envDefault:"false"`
 }
 
 type TelemetryConfig struct {
@@ -90,17 +79,7 @@ func LoadConfigs() (Configs, error) {
 		return cfg, err
 	}
 	if cfg.TimeEventExchangeConfig.Name == "" {
-		cfg.TimeEventExchangeConfig = TimeEventExchangeConfig{
-			Name:       cfg.LegacyDayChangeExchangeConfig.Name,
-			Kind:       cfg.LegacyDayChangeExchangeConfig.Kind,
-			Durable:    cfg.LegacyDayChangeExchangeConfig.Durable,
-			AutoDelete: cfg.LegacyDayChangeExchangeConfig.AutoDelete,
-			Internal:   cfg.LegacyDayChangeExchangeConfig.Internal,
-			NoWait:     cfg.LegacyDayChangeExchangeConfig.NoWait,
-		}
-	}
-	if cfg.TimeEventExchangeConfig.Name == "" || cfg.TimeEventExchangeConfig.Kind == "" {
-		return cfg, fmt.Errorf("missing TIME_EVENT_EXCHANGE_* config (or legacy DAY_CHANGE_EXCHANGE_* fallback)")
+		return cfg, fmt.Errorf("missing TIME_EVENT_EXCHANGE_NAME config")
 	}
 
 	slog.Info("config loaded", "config", cfg)

@@ -1,12 +1,12 @@
 # clockSimulator
 
-A small gRPC service that emulates time progression and publishes day-change events to RabbitMQ.
+A small gRPC service that emulates time progression and publishes time events to RabbitMQ.
 
 ## What it does
 
 - Emulates simulated time based on a configurable start date and time unit.
 - Exposes `ClockService.Now` over gRPC.
-- Emits a day-change event to RabbitMQ when the simulated date rolls over.
+- Emits a time event to RabbitMQ when the simulated date rolls over.
 
 ## Requirements
 
@@ -51,13 +51,13 @@ All configuration is via environment variables.
 
 ### Day Change Exchange
 
-- `DAY_CHANGE_EXCHANGE_NAME`
-- `DAY_CHANGE_EXCHANGE_KIND`
-- `DAY_CHANGE_EXCHANGE_DURABLE`
-- `DAY_CHANGE_EXCHANGE_AUTO_DELETE`
-- `DAY_CHANGE_EXCHANGE_INTERNAL`
-- `DAY_CHANGE_EXCHANGE_NO_WAIT`
-- `DAY_CHANGE_EXCHANGE_CONFIRM_NOT_WAIT`
+- `TIME_EVENT_EXCHANGE_NAME`
+- `TIME_EVENT_EXCHANGE_KIND`
+- `TIME_EVENT_EXCHANGE_DURABLE`
+- `TIME_EVENT_EXCHANGE_AUTO_DELETE`
+- `TIME_EVENT_EXCHANGE_INTERNAL`
+- `TIME_EVENT_EXCHANGE_NO_WAIT`
+- `TIME_EVENT_EXCHANGE_CONFIRM_NOT_WAIT`
 
 ### OpenTelemetry
 
@@ -80,13 +80,13 @@ RABBITMQ_PASSWORD=guest \
 RABBITMQ_HOST=localhost \
 RABBITMQ_PORT=5672 \
 RABBITMQ_VHOST=/ \
-DAY_CHANGE_EXCHANGE_NAME=ex.dayChange \
-DAY_CHANGE_EXCHANGE_KIND=direct \
-DAY_CHANGE_EXCHANGE_DURABLE=true \
-DAY_CHANGE_EXCHANGE_AUTO_DELETE=false \
-DAY_CHANGE_EXCHANGE_INTERNAL=false \
-DAY_CHANGE_EXCHANGE_NO_WAIT=false \
-DAY_CHANGE_EXCHANGE_CONFIRM_NOT_WAIT=false \
+TIME_EVENT_EXCHANGE_NAME=ex.dayChange \
+TIME_EVENT_EXCHANGE_KIND=direct \
+TIME_EVENT_EXCHANGE_DURABLE=true \
+TIME_EVENT_EXCHANGE_AUTO_DELETE=false \
+TIME_EVENT_EXCHANGE_INTERNAL=false \
+TIME_EVENT_EXCHANGE_NO_WAIT=false \
+TIME_EVENT_EXCHANGE_CONFIRM_NOT_WAIT=false \
 OTEL_EXPORTER_OTLP_ENDPOINT=localhost \
 OTEL_EXPORTER_OTLP_GRPC_PORT=4317 \
 OTEL_EXPORTER_OTLP_HEALTH_PORT=13133 \
@@ -140,7 +140,7 @@ Response:
 
 ## RabbitMQ Events
 
-The service publishes a day-change event to the `DAY_CHANGE_EXCHANGE_NAME` exchange.
+The service publishes a time event to the `TIME_EVENT_EXCHANGE_NAME` exchange.
 
 Payload (JSON):
 
@@ -173,13 +173,13 @@ docker run --rm \
   -e RABBITMQ_HOST=host.docker.internal \
   -e RABBITMQ_PORT=5672 \
   -e RABBITMQ_VHOST=/ \
-  -e DAY_CHANGE_EXCHANGE_NAME=ex.dayChange \
-  -e DAY_CHANGE_EXCHANGE_KIND=direct \
-  -e DAY_CHANGE_EXCHANGE_DURABLE=true \
-  -e DAY_CHANGE_EXCHANGE_AUTO_DELETE=false \
-  -e DAY_CHANGE_EXCHANGE_INTERNAL=false \
-  -e DAY_CHANGE_EXCHANGE_NO_WAIT=false \
-  -e DAY_CHANGE_EXCHANGE_CONFIRM_NOT_WAIT=false \
+  -e TIME_EVENT_EXCHANGE_NAME=ex.dayChange \
+  -e TIME_EVENT_EXCHANGE_KIND=direct \
+  -e TIME_EVENT_EXCHANGE_DURABLE=true \
+  -e TIME_EVENT_EXCHANGE_AUTO_DELETE=false \
+  -e TIME_EVENT_EXCHANGE_INTERNAL=false \
+  -e TIME_EVENT_EXCHANGE_NO_WAIT=false \
+  -e TIME_EVENT_EXCHANGE_CONFIRM_NOT_WAIT=false \
   -e OTEL_EXPORTER_OTLP_ENDPOINT=host.docker.internal \
   -e OTEL_EXPORTER_OTLP_GRPC_PORT=4317 \
   -e OTEL_EXPORTER_OTLP_HEALTH_PORT=13133 \
