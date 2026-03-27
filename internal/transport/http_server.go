@@ -21,7 +21,10 @@ func StartHTTPServer(rabbitMqClient *mq.RabbitMqConnection, probeCfg config.Prob
 	server := &http.Server{
 		Addr:              fmt.Sprintf("%s:%d", probeCfg.Address, probeCfg.Port),
 		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
+		ReadHeaderTimeout: time.Duration(probeCfg.ReadHeaderTimeoutInSeconds) * time.Second,
+		ReadTimeout:       time.Duration(probeCfg.ReadTimeoutInSeconds) * time.Second,
+		WriteTimeout:      time.Duration(probeCfg.WriteTimeoutInSeconds) * time.Second,
+		IdleTimeout:       time.Duration(probeCfg.IdleTimeoutInSeconds) * time.Second,
 	}
 
 	go func() {

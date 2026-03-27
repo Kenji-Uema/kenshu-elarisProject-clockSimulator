@@ -19,12 +19,15 @@ type Configs struct {
 	GrpcConfig
 	ProbeConfig
 	RabbitMqConfig
-	TimeEventExchangeConfig
-	TelemetryConfig
-	LogConfig
 }
 
 type AppConfig struct {
+	Name      NameConfig
+	Telemetry TelemetryConfig
+	Log       LogConfig
+}
+
+type NameConfig struct {
 	ServiceName string `env:"SERVICE_NAME"`
 	Version     string `env:"VERSION"`
 }
@@ -41,25 +44,28 @@ type GrpcConfig struct {
 }
 
 type ProbeConfig struct {
-	Address string `env:"PROBE_HTTP_ADDRESS,required"`
-	Port    int    `env:"PROBE_HTTP_PORT,required"`
+	Address                    string `env:"PROBE_HTTP_ADDRESS,required"`
+	Port                       int    `env:"PROBE_HTTP_PORT,required"`
+	ReadHeaderTimeoutInSeconds int    `env:"READ_HEADER_TIMEOUT_IN_SECONDS,required" envDefault:"5"`
+	ReadTimeoutInSeconds       int    `env:"READ_TIMEOUT_IN_SECONDS,required" envDefault:"10"`
+	WriteTimeoutInSeconds      int    `env:"WRITE_TIMEOUT_IN_SECONDS,required" envDefault:"15"`
+	IdleTimeoutInSeconds       int    `env:"IDLE_TIMEOUT_IN_SECONDS,required" envDefault:"60"`
 }
 
 type RabbitMqConfig struct {
+	Conn      RabbitMqConnConfig
+	Exchanges RabbitMqExchangeConfig
+}
+
+type RabbitMqConnConfig struct {
 	Username Secret `env:"RABBITMQ_USERNAME,required"`
 	Password Secret `env:"RABBITMQ_PASSWORD,required"`
 	Host     string `env:"RABBITMQ_HOST,required"`
 	Port     int    `env:"RABBITMQ_PORT" envDefault:"5672"`
-	VHost    string `env:"RABBITMQ_VHOST" envDefault:"/"`
 }
 
-type TimeEventExchangeConfig struct {
-	Name       string `env:"TIME_EVENT_EXCHANGE_NAME"`
-	Kind       string `env:"TIME_EVENT_EXCHANGE_KIND" envDefault:"direct"`
-	Durable    bool   `env:"TIME_EVENT_EXCHANGE_DURABLE" envDefault:"true"`
-	AutoDelete bool   `env:"TIME_EVENT_EXCHANGE_AUTO_DELETE" envDefault:"false"`
-	Internal   bool   `env:"TIME_EVENT_EXCHANGE_INTERNAL" envDefault:"false"`
-	NoWait     bool   `env:"TIME_EVENT_EXCHANGE_NO_WAIT" envDefault:"false"`
+type RabbitMqExchangeConfig struct {
+	TimeEvent ExchangeConfig `envPrefix:"TIME_EVENT_EXCHANGE_"`
 }
 
 type TelemetryConfig struct {
@@ -78,7 +84,7 @@ func LoadConfigs() (Configs, error) {
 	if err := env.Parse(&cfg); err != nil {
 		return cfg, err
 	}
-	if cfg.TimeEventExchangeConfig.Name == "" {
+	if cfg.RabbitMqConfig.Exchanges.TimeEvent.Name == "" {
 		return cfg, fmt.Errorf("missing TIME_EVENT_EXCHANGE_NAME config")
 	}
 

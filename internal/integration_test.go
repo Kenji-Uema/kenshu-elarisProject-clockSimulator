@@ -15,11 +15,17 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 func TestMain_Integration(t *testing.T) {
+	cleanup, err := prepareTestcontainersTempDir()
+	if err != nil {
+		t.Fatalf("prepare temp dir: %v", err)
+	}
+	t.Cleanup(cleanup)
+
 	containerCtx, containerCancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	t.Cleanup(containerCancel)
 
@@ -111,7 +117,7 @@ func setupDayChangeConsumer(t *testing.T, amqpURL string) (*amqp.Connection, *am
 		t.Fatalf("channel: %v", err)
 	}
 
-	if err := ch.ExchangeDeclare("ex.dayChange", "direct", true, false, false, false, nil); err != nil {
+	if err := ch.ExchangeDeclare("ex.time.event", "fanout", true, false, false, false, nil); err != nil {
 		_ = ch.Close()
 		_ = conn.Close()
 		t.Fatalf("declare exchange: %v", err)
@@ -124,7 +130,7 @@ func setupDayChangeConsumer(t *testing.T, amqpURL string) (*amqp.Connection, *am
 		t.Fatalf("declare queue: %v", err)
 	}
 
-	if err := ch.QueueBind(queue.Name, "time.event.day", "ex.dayChange", false, nil); err != nil {
+	if err := ch.QueueBind(queue.Name, "", "ex.time.event", false, nil); err != nil {
 		_ = ch.Close()
 		_ = conn.Close()
 		t.Fatalf("bind queue: %v", err)
@@ -144,7 +150,7 @@ func waitForDayChange(ch *amqp.Channel, queueName string, expectedDate string) e
 		return fmt.Errorf("empty message body")
 	}
 	var payload dto.TimeEvent
-	if err := protojson.Unmarshal(msg.Body, &payload); err != nil {
+	if err := proto.Unmarshal(msg.Body, &payload); err != nil {
 		return fmt.Errorf("unmarshal message: %w", err)
 	}
 	if payload.GetTime() == nil {
@@ -209,4 +215,34 @@ func stopMain() error {
 		return fmt.Errorf("signal main: %w", err)
 	}
 	return nil
+}
+
+func prepareTestcontainersTempDir() (func(), error) {
+	tempDir, err := os.MkdirTemp("", "testcontainers-tmp-")
+	if err != nil {
+		return nil, err
+	}
+
+	originals := make(map[string]*string, 3)
+	for _, key := range []string{"TMPDIR", "TMP", "TEMP"} {
+		if value, ok := os.LookupEnv(key); ok {
+			v := value
+			originals[key] = &v
+		}
+		if err := os.Setenv(key, tempDir); err != nil {
+			_ = os.RemoveAll(tempDir)
+			return nil, err
+		}
+	}
+
+	return func() {
+		for _, key := range []string{"TMPDIR", "TMP", "TEMP"} {
+			if value, ok := originals[key]; ok {
+				_ = os.Setenv(key, *value)
+				continue
+			}
+			_ = os.Unsetenv(key)
+		}
+		_ = os.RemoveAll(tempDir)
+	}, nil
 }

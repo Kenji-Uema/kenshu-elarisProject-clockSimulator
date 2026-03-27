@@ -2,78 +2,104 @@ package main
 
 import (
 	"context"
+	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
-	"log/slog"
-
 	"github.com/Kenji-Uema/clockSimulator/internal/app"
 	"github.com/Kenji-Uema/clockSimulator/internal/config"
-	"github.com/Kenji-Uema/clockSimulator/internal/infra/mq"
-	"github.com/Kenji-Uema/clockSimulator/internal/tooling/log"
-	"github.com/Kenji-Uema/clockSimulator/internal/tooling/telemetry"
+	"github.com/Kenji-Uema/clockSimulator/internal/infra"
+	"github.com/Kenji-Uema/clockSimulator/internal/infra/log"
+	"github.com/Kenji-Uema/clockSimulator/internal/infra/telemetry"
 	"github.com/Kenji-Uema/clockSimulator/internal/transport"
+	"google.golang.org/grpc"
 )
 
-func exitOnError(ctx context.Context, errMsg string, err error) {
-	if err != nil {
-		slog.ErrorContext(ctx, errMsg, "error", err)
+const shutdownTimeout = 5 * time.Second
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	if err := run(ctx); err != nil {
+		slog.ErrorContext(ctx, "clock simulator failed", "error", err)
 		os.Exit(1)
 	}
 }
 
-func main() {
+func run(ctx context.Context) error {
 	startTime := time.Now()
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 
 	configs, err := config.LoadConfigs()
-	exitOnError(ctx, "load configs", err)
+	if err != nil {
+		return err
+	}
 
-	slog.SetDefault(log.NewLogger(configs.LogConfig))
+	slog.SetDefault(log.NewLogger(configs.AppConfig.Log))
 	slog.InfoContext(ctx, "Clock Emulation Starting")
 
-	telemetryShutdown, err := telemetry.Init(ctx, configs.TelemetryConfig, configs.AppConfig)
-	exitOnError(ctx, "telemetry init", err)
-	defer func() {
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := telemetryShutdown(shutdownCtx); err != nil {
-			slog.ErrorContext(shutdownCtx, "telemetry shutdown", "error", err)
-		}
-	}()
+	shutdownTelemetry, err := telemetry.Init(ctx, configs.AppConfig.Telemetry, configs.AppConfig)
+	if err != nil {
+		return err
+	}
 
-	rabbitMqClient, err := mq.NewRabbitMqConnection(ctx, configs.RabbitMqConfig)
-	exitOnError(ctx, "create rabbitmq connection", err)
-	defer func() {
-		if err := rabbitMqClient.Close(); err != nil {
-			slog.ErrorContext(ctx, "close rabbitmq connection", "error", err)
-		}
-	}()
+	rabbitmq, err := infra.InitRabbitmq(ctx, configs.RabbitMqConfig)
+	if err != nil {
+		return err
+	}
 
-	emu, err := app.NewClockEmulator(configs.ClockEmulatorConfig)
-	exitOnError(ctx, "create clock emulator", err)
+	appRuntime, err := app.Init(configs.ClockEmulatorConfig, rabbitmq.TimeEventPublisher)
+	if err != nil {
+		return err
+	}
+	appRuntime.Start(ctx, rabbitmq.TimeEventPublisher)
 
-	grpcServer, lis, err := transport.StartGrpcServer(emu, configs.GrpcConfig)
-	exitOnError(ctx, "start grpc server", err)
-	defer func() {
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
+	grpcServer, lis, err := transport.StartGrpcServer(appRuntime.ClockEmulator, configs.GrpcConfig)
+	if err != nil {
+		return err
+	}
 
-		transport.GracefulStopGrpcServer(shutdownCtx, grpcServer)
-		_ = lis.Close()
-	}()
-
-	app.StartDayChangeRoutine(ctx, emu, rabbitMqClient, configs.TimeEventExchangeConfig)
-
-	probeServer := transport.StartHTTPServer(rabbitMqClient, configs.ProbeConfig, configs.GrpcConfig, configs.TelemetryConfig)
-	defer transport.ShutDownHTTPServer(probeServer)
+	httpServer := transport.StartHTTPServer(rabbitmq.RabbitMqClient, configs.ProbeConfig, configs.GrpcConfig, configs.AppConfig.Telemetry)
 
 	startupDuration := time.Since(startTime)
 	slog.InfoContext(ctx, "Clock Emulation Started", "start_up_duration_ms", startupDuration.Milliseconds())
 	telemetry.StartupHistogram.Record(ctx, startupDuration.Milliseconds())
 
 	<-ctx.Done()
-	stop()
+	slog.InfoContext(ctx, "shutdown signal received")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+
+	shutdown(shutdownCtx, shutdownTelemetry, rabbitmq, grpcServer, lis, httpServer)
+
+	return nil
+}
+
+func shutdown(ctx context.Context, shutdownTelemetry func(context.Context) error, rabbitmq *infra.Rabbitmq,
+	grpcServer *grpc.Server, lis net.Listener, httpServer *http.Server) {
+
+	if err := shutdownTelemetry(ctx); err != nil {
+		slog.ErrorContext(ctx, "failed to shutdown telemetry", "error", err)
+	}
+
+	if err := rabbitmq.TimeEventPublisher.CloseChannel(); err != nil {
+		slog.ErrorContext(ctx, "failed to close time event producer", "error", err)
+	}
+
+	if err := rabbitmq.RabbitMqClient.Close(); err != nil {
+		slog.ErrorContext(ctx, "failed to close rabbitmq connection", "error", err)
+	}
+
+	transport.GracefulStopGrpcServer(ctx, grpcServer)
+
+	if err := lis.Close(); err != nil {
+		slog.ErrorContext(ctx, "failed to close grpc listener", "error", err)
+	}
+
+	transport.ShutDownHTTPServer(httpServer)
 }

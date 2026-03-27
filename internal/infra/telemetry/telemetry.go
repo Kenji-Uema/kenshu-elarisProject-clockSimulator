@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Kenji-Uema/clockSimulator/internal/config"
+	"go.opentelemetry.io/contrib/propagators/b3"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
@@ -21,7 +22,7 @@ import (
 func Init(ctx context.Context, cfg config.TelemetryConfig, appCfg config.AppConfig) (func(context.Context) error, error) {
 	otelResource, err := resource.New(ctx,
 		resource.WithTelemetrySDK(),
-		resource.WithAttributes(semconv.ServiceName(fmt.Sprintf("%s:%s", appCfg.ServiceName, appCfg.Version))))
+		resource.WithAttributes(semconv.ServiceName(fmt.Sprintf("%s:%s", appCfg.Name.ServiceName, appCfg.Name.Version))))
 	if err != nil {
 		slog.ErrorContext(ctx, "create otel resource", "error", err)
 		return nil, err
@@ -44,6 +45,7 @@ func Init(ctx context.Context, cfg config.TelemetryConfig, appCfg config.AppConf
 
 	otel.SetTextMapPropagator(
 		propagation.NewCompositeTextMapPropagator(
+			b3.New(),
 			propagation.TraceContext{},
 			propagation.Baggage{},
 		),
