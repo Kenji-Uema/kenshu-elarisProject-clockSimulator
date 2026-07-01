@@ -36,9 +36,9 @@ func (h *TraceHandler) WithGroup(name string) slog.Handler {
 	return &TraceHandler{base: h.base.WithGroup(name)}
 }
 
-func NewLogger(config config.LogConfig) *slog.Logger {
+func NewLogger(config config.AppConfig) *slog.Logger {
 	base := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
-		Level:     slog.Level(config.Level),
+		Level:     slog.Level(config.Log.Level),
 		AddSource: true,
 	})
 
@@ -48,7 +48,12 @@ func NewLogger(config config.LogConfig) *slog.Logger {
 	if err != nil {
 		hostname = "unknown"
 	}
+
 	return slog.New(traceHandler).With(
 		"app", hostname,
+		"service.name", config.Name.ServiceName,
+		"service.version", config.Name.Version,
+		"service.namespace", config.Name.ServiceNamespace,
+		"service.instance.id", hostname,
 	)
 }

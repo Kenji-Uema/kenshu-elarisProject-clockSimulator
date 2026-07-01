@@ -39,7 +39,7 @@ func run(ctx context.Context) error {
 		return err
 	}
 
-	slog.SetDefault(log.NewLogger(configs.AppConfig.Log))
+	slog.SetDefault(log.NewLogger(configs.AppConfig))
 	slog.InfoContext(ctx, "Clock Emulation Starting")
 
 	shutdownTelemetry, err := telemetry.Init(ctx, configs.AppConfig.Telemetry, configs.AppConfig)

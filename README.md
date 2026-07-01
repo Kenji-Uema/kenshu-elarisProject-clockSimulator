@@ -132,6 +132,19 @@ make generate
 make docker-build
 ```
 
+### Integration Tests With Colima
+
+The integration tests use Testcontainers to start RabbitMQ. When Docker is provided by Colima, the Docker CLI can use the active `colima` context, but Testcontainers also needs the Docker socket in environment variables.
+
+```sh
+export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE="/var/run/docker.sock"
+
+go test ./internal -run TestMain_Integration -count=1 -v
+```
+
+`DOCKER_HOST` is the socket used by the Go test process on macOS. `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE` is the socket path mounted into Testcontainers' helper container inside the Colima VM.
+
 ## Minimum Env To Start
 
 Optional vars with defaults, such as `SERVICE_NAME`, `VERSION`, and `LOG_LEVEL`, are omitted here.
